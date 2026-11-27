@@ -1,0 +1,16 @@
+[project]
+name = "vstcatplus"
+version = "0.7.2.2"
+description = "Grafisches Frontend für yabridge/yabridgectl: Verwaltung Windows-Plugins unter Linux plus pluginübergreifender Katalog (Notizen/Tags)."
+requires-python = ">=3.10"
+license = { text = "GPL-3.0-or-later" }
+# PyQt6 bewusst NICHT als pip-Dependency: Ziel is die Distro-Pakete
+# (python3-pyqt6); das spätere .deb deklariert es als Depends.
+dependencies = []
+
+[project.scripts]
+vstcatplus = "vstcatplus.main:start"
+
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"

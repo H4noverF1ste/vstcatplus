@@ -1,0 +1,99 @@
+#!/bin/bash
+# Mock von yabridgectl für Tests (kein echtes yabridge nötig).
+# Modelliert realitätsnah:
+#   add/rm        -> Registrierung von Quell-Verzeichnissen (Manifest)
+#   blacklist      -> add/rm/list in eigener Datei
+#   sync [--prune] -> erzeugt/entfernt "Verlinkungen" in $YABRIDGE_MOCK_ZIEL
+#                     (nur dort! native Verzeichnisse werden NIE angerührt)
+#   --prune        -> entfernt zusätzlich verwaiste Dateien im Ziel-Ordner
+MOCK_DATEN="${YABRIDGE_MOCK_DATEN:-$(mktemp -d)}"; mkdir -p "$MOCK_DATEN"
+MANIFEST="$MOCK_DATEN/registrierung.txt"
+BLACKLIST="$MOCK_DATEN/blacklist.txt"
+ZIEL="${YABRIDGE_MOCK_ZIEL:-$MOCK_DATEN/ziel}"   # ohne Env: isoliert im Mock-Datenordner
+mkdir -p "$ZIEL"
+
+case "$1" in
+  --version)
+    echo "yabridgectl 5.1.1"
+    exit 0
+    ;;
+  add)
+    echo "add,$2" >> "$MANIFEST"
+    echo "Registered '$2'"
+    exit 0
+    ;;
+  rm)
+    sed -i "\|^add,$2$|d" "$MANIFEST" 2>/dev/null || true
+    echo "Removed '$2'"
+    exit 0
+    ;;
+  list)
+    cat "$MANIFEST" 2>/dev/null || true
+    exit 0
+    ;;
+  blacklist)
+    shift
+    case "$1" in
+      add)  echo "$2" >> "$BLACKLIST"; echo "Blacklisted '$2'";;
+      rm)   sed -i "\|^$2$|d" "$BLACKLIST" 2>/dev/null || true; echo "Removed from blacklist '$2'";;
+      list) cat "$BLACKLIST" 2>/dev/null || true;;
+      *)    echo "Unknown blacklist subcommand: $1" >&2; exit 1;;
+    esac
+    exit 0
+    ;;
+  sync)
+    shift
+    prunen=0
+    for opt in "$@"; do [ "$opt" = "--prune" ] && prunen=1; done
+    # 1) Blacklist-Einträge: zugehörige Ziel-Dateien werden entfernt (sync)
+    while IFS= read -r eintrag; do
+      [ -z "$eintrag" ] && continue
+      basis=$(basename "$eintrag")
+      rm -f "$ZIEL/$basis" 2>/dev/null || true
+      echo "blacklist match '$eintrag', removing existing symlink"
+    done < "$BLACKLIST" 2>/dev/null
+    # 2) Alle registrierten Quellen: jede Plugin-Datei -> eine Ziel-"Verlinkung"
+    while IFS= read -r zeile; do
+      quelle=${zeile#add,}
+      [ -z "$quelle" ] && continue
+      [ -d "$quelle" ] || continue
+      find "$quelle" -maxdepth 2 \( -name '*.dll' -o -name '*.vst3' -o -name '*.clap-win' \) 2>/dev/null | while read -r plugin; do
+        basis=$(basename "$plugin")
+        # Blacklist? dann nicht (erneut) verlinken
+        if grep -qxF "$plugin" "$BLACKLIST" 2>/dev/null; then
+          continue
+        fi
+        touch "$ZIEL/$basis"
+        echo "Linked plugin '$basis'"
+      done
+    done < "$MANIFEST" 2>/dev/null
+    # 3) --prune: verwaiste Ziel-Dateien (ohne Quelle im Moment) entfernen
+    if [ "$prunen" = "1" ]; then
+      find "$ZIEL" -maxdepth 1 -type f | while read -r datei; do
+        basis=$(basename "$datei")
+        # verwaist = zu keiner registrierten Quelle mehr gehörig
+        gehoert=0
+        while IFS= read -r zeile; do
+          quelle=${zeile#add,}
+          [ -d "$quelle" ] || continue
+          if [ -e "$quelle/$basis" ] || find "$quelle" -maxdepth 2 -name "$basis" | grep -q .; then
+            gehoert=1; break
+          fi
+        done < "$MANIFEST" 2>/dev/null
+        if [ "$gehoert" = "0" ]; then
+          rm -f "$datei"
+          echo "prune: removed orphaned file '$basis'"
+        fi
+      done
+    fi
+    exit 0
+    ;;
+  status)
+    echo "Registration: $(wc -l < "$MANIFEST" 2>/dev/null || echo 0) directories"
+    exit 0
+    ;;
+  *)
+    echo "Unknown command: $1" >&2
+    exit 1
+    ;;
+esac
