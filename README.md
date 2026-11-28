@@ -1,102 +1,170 @@
-# vstCAT+ – Plugin Katalog für Linux mit integriertem yabridge GUI
+# vstCAT+ – Plugin catalog for Linux with integrated yabridge GUI
 
-Grafisches Frontend für [yabridge](https://github.com/robbert-vdh/yabridge)
-/ `yabridgectl` unter Linux. Zwei Säulen:
+A graphical frontend for [yabridge](https://github.com/robbert-vdh/yabridge)
+/ `yabridgectl` on Linux, plus a complete catalog of your installed
+plugins.
 
-1. **Yabridge:** Zwei-Fenster-Commander (links Quelle, rechts Ziel,
-   Mitte Aktionen) als Wrapper um `yabridgectl` – ohne eigene Audio-Logik.
-2. **Katalog:** Plugin-Bibliothek über **alle** installierten Plugins
-   (native VST2/VST3/CLAP/LV2 + gebridgte Windows-Plugins) mit
-   Herkunfts-Kennzeichnung, Notizen und Tags in einer GUI-eigenen Datendatei.
+[Deutsche Version: readme-de.md](readme-de.md)
 
-Modi: **Einfach** (grüner Akzent) und **Fortgeschritten** (blauer Akzent),
-jederzeit umschaltbar. Themes: **Hell** und **Dunkel**.
+## What vstCAT+ does
 
-## Voraussetzungen
+1. **Yabridge management:** a two-pane commander (source on the left,
+   target on the right, actions in the middle) that wraps `yabridgectl`.
+   A pure wrapper – no audio logic of its own, no Wine configuration.
+2. **Plugin catalog:** a library across **all** installed plugins
+   (native VST2/VST3/CLAP/LV2 plus bridged Windows plugins), each with
+   an origin label, notes, tags and an image – stored in a GUI-owned
+   data file.
 
-| Komponente | Minimum | Hinweis |
+Two modes, switchable at any time: **Simple** (green accent) with the
+everyday workflow and **Advanced** (blue accent) with single steps,
+options and filters. Themes: **Light**, **Dark** and **As in the
+system**.
+
+## Requirements
+
+| Component | Minimum | Note |
 |---|---|---|
 | Python | 3.10 | |
-| PyQt6 | 6.2 | Distro-Paket empfohlen (`python3-pyqt6`) |
-| yabridge | 5.0 | Update-Prüfung gegen GitHub-Releases |
-| Wine | – | bewusst NICHT Teil von GUI/Startprüfung (Usersache, Festlegung 26.11.2026) |
+| PyQt6 | 6.2 | distro package recommended (`python3-pyqt6`) |
+| yabridge | 5.0 | update check against the GitHub releases |
+| Wine | – | deliberately NOT part of the GUI/startup check (user's responsibility) |
 
-## Start
+## Starting
 
 ```bash
-./preflight.sh        # prüft Python/PyQt6 (mit Distro-Kurzanleitung) und startet
+./preflight.sh        # checks Python/PyQt6 (with a short distro guide) and starts
 ```
 
-oder direkt: `python3 -m vstcatplus.main`
+or directly: `python3 -m vstcatplus.main`
 
-**Start-Ablauf (ab 0.7.2):** Zuerst erscheint für frühestens
-3 Sekunden das vstCAT+-Logo als transparenter Splash, zentriert auf dem
-**Primärmonitor** (auch bei Mehrmonitor-Setups). Daraufhin öffnet sich das
-Anwendungsfenster **maximiert** (mit Titelleiste, keine Vollbildmaske).
+**Startup:** the vstCAT+ logo appears as a transparent splash for at
+least three seconds, centered on the **primary monitor** (also in
+multi-monitor setups). The application window then opens
+**maximized** (with title bar, not fullscreen).
 
-Ohne installiertes yabridge erscheint beim Start eine geführte Abfrage:
-installiert? → Binary/Ordner wählen (inkl. Hinweis auf Systemverzeichnisse)
-→ sonst Installationsangebot (Arch: AUR-Hinweis; sonst: GitHub-Release
-nach `~/.local/share/yabridge`, nur nach Bestätigung).
+**Without yabridge installed**, a guided dialog appears at startup:
+Is it installed? → choose the binary/folder (including a note about
+system directories) → otherwise an installation offer (Arch: AUR hint;
+otherwise: GitHub release into `~/.local/share/yabridge`, only after
+explicit confirmation). Downloads only ever come from the official
+GitHub releases – never from yabridge.org (fake site).
 
-## Log (fortlaufend, ab 0.7.2)
+## Using the program
 
-Das Log ist **sitzungsübergreifend**: Jede Meldung wird sofort in
-`~/.local/share/vstcatplus/logbuch.json` gespeichert und beim Programmstart
-wieder geladen (Eintragsgrenze 5000). Jeder Start markiert sich mit
-„Sitzung gestartet". Meldungen tragen **Datum und Uhrzeit**
-(`TT.MM.JJJJ HH:MM:SS`), die **neueste steht oben**; zu älteren Einträgen
-wird gescrollt. Export als Textdatei im Modus Fortgeschritten.
+### Yabridge tab
 
-**Größen-Regel:** Überschreitet die Log-Datei beim Start **1,5 MB**,
-wird sie mit Zeitstempel gesichert (`logbuch-YYYYMMDD-HHMMSS.json`),
-geleert, und der Nutzer wird im Dialog darauf hingewiesen.
+- **Source (left, Windows side):** pick the folder that contains the
+  `.dll`/`.vst3`/`.clap` files of an installed plugin. Double-clicking
+  a found file selects its parent folder. The info line shows how many
+  plugins were found; risky locations (home directory, yabridge
+  locations) trigger a warning before anything is embedded.
+- **Target (right, yabridge locations):** shows the linked plugins and
+  their status. A selected plugin can be deactivated (blacklist +
+  sync) – only this plugin's link is removed, nothing else.
+- **Embed & synchronize (middle):** the everyday button – registers
+  the source and runs sync in one go.
+- **Advanced mode only:** single steps (register source via `add`,
+  first `sync` for linking), the sync options `--prune`, `--verbose`,
+  `--force`, `--no-verify`, and unregistering a source directory
+  (`rm`).
 
-## Tests (ohne PyQt6 lauffähig)
+### Catalog tab
+
+All installed plugins in one table: name, format, origin (native vs.
+bridged via Wine), bitness, notes, tags, image. Searchable by name,
+vendor and tag; filterable by format, origin and tag. Notes and tags
+are stored in the GUI's own data file and survive re-scans. Each
+entry can carry a 72×72 image (PNG or JPG). The catalog data can be
+exported to and re-imported from a JSON file. Additional search
+paths (e.g. your own plugin collections) can be registered in the
+settings.
+
+### Log tab
+
+The log spans sessions: every message is written to
+`~/.local/share/vstcatplus/logbuch.json` immediately and reloaded at
+startup (limit: 5000 entries). Messages carry date and time, the
+newest one is on top. In **Advanced** mode: full `yabridgectl` output,
+search and level/source filters, export as a text file. If the log
+exceeds **1.5 MB** at startup, it is backed up with a timestamp,
+emptied, and the user is informed via dialog.
+
+### Settings
+
+- Default mode at startup (Simple/Advanced)
+- Theme: Light / Dark / As in the system
+- Language: System / Deutsch / English / Français / Español
+  (takes effect at the next program start)
+- Installation check summary, update notice (only with an internet
+  connection)
+- yabridgectl binary folder, confirmation before every yabridgectl
+  run (Advanced mode only)
+- Extra paths for the catalog, catalog data file, import/export
+
+## Languages
+
+The GUI source language is **English**; every visible string is
+wrapped in a translation function. Language packs are plain JSON
+files in `vstcatplus/i18n/`:
+
+- `de.json`, `en.json` – curated
+- `fr.json`, `es.json` – machine-translated; native-speaker review is
+  welcome
+
+The setting lives in the **Settings** tab and takes effect after the
+next program start. Fallback chain: chosen language → system language
+→ English. A broken or missing pack never blocks the program.
+
+**Adding a language:** copy a pack, translate the values (keep the
+placeholders like `{quelle}` intact), then extend `UNTERSTUETZT` in
+`vstcatplus/core/i18n.py` and the combo box in
+`vstcatplus/ui/einstellungen.py`. Data values stored in files stay
+German for compatibility (`einfach`, `hell`, `gebridgt (Wine)` …);
+every pack also maps these to their display form.
+
+## Tests (run without PyQt6)
 
 ```bash
 python3 -m unittest discover -s tests -v
 ```
 
-Alle Kernlogik-Tests laufen gegen `tests/mock_yabridgectl`;
-kein echtes yabridge, keine GUI nötig.
+All core logic tests run against `tests/mock_yabridgectl` – no real
+yabridge, no GUI required.
 
-## Systemgrenzen (bewusst)
+## System boundaries (deliberate)
 
-- Nur `yabridgectl`-Aufrufe, yabridge-eigene Dateien und die
-  GUI-eigenen Datendateien:
-  - Katalog: `~/.local/share/vstcatplus/katalog.json`
-  - Log: `~/.local/share/vstcatplus/logbuch.json`
-    (Sicherungen: `logbuch-<Zeitstempel>.json` im selben Ordner)
-  - Einstellungen: `~/.config/vstcatplus/einstellungen.json`
-- Kein Root, keine Paketverwaltung, kein Prefix-Anlegen, keine Runtimes
-- Log-Schreibfehler blockieren das Programm nie (stiller Fallback);
-  defekte Datendateien führen zu leerem Start statt Absturz
+- Only `yabridgectl` calls, yabridge's own files and the GUI's own
+  data files:
+  - catalog: `~/.local/share/vstcatplus/katalog.json`
+  - log: `~/.local/share/vstcatplus/logbuch.json`
+    (backups: `logbuch-<timestamp>.json` in the same folder)
+  - settings: `~/.config/vstcatplus/einstellungen.json`
+- No root, no package management, no prefix creation, no runtimes
+- Log write errors never block the program (silent fallback); broken
+  data files lead to an empty start instead of a crash
+- Installing the Windows plugins themselves (installer, Wine
+  configuration, prefix maintenance) is entirely the user's job: the
+  GUI only picks the directory the plugin was installed into and
+  manages embedding/synchronizing.
 
-## Struktur
+## Structure
 
 ```
-vstcatplus/core/   Kernlogik (PyQt6-frei, getestet)
-vstcatplus/ui/     Qt-Oberfläche (Hauptfenster, Yabridge, Katalog, Log, Einstellungen, Themes)
-vstcatplus/assets/ Logo (256×256, transparent)
-tests/               Unittests + mock_yabridgectl
-preflight.sh         Startprüfung Python/PyQt6 mit Distro-Hinweisen
+vstcatplus/core/   core logic (PyQt6-free, tested)
+vstcatplus/ui/     Qt interface (main window, yabridge, catalog, log, settings, themes)
+vstcatplus/i18n/   language packs (JSON)
+vstcatplus/assets/ logo (256×256, transparent)
+tests/             unit tests + mock_yabridgectl
+preflight.sh       startup check Python/PyQt6 with distro hints
 ```
 
-## Konzeptabgrenzung (25.11.2026)
+## Open points (next iterations)
 
-Die Installation der Windows-Plugins (Installer, Wine-Konfiguration,
-Prefix-Pflege) obliegt vollständig dem User. Das GUI ist reine
-yabridgectl-Oberfläche: Es wählt nur das Verzeichnis, in das der User
-das Plugin installiert hat, und verwaltet das Einbinden/Synchronisieren.
-
-## Offene Punkte (nächste Iterationen)
-
-- Katalog-Metadaten-Umfang (z. B. Hersteller, Website)
-- Rechteklick-Kontextmenüs, Zielspalten-Sortierung
-- Bridge-Auswahl (yabridge / vstbridge) – strategisch erörtert am
-  27.11.2026, Entscheidung bewusst zurückgestellt; Projekt-Level-
-  Beobachtung läuft separat (kein Programm-Bestandteil)
+- Catalog metadata scope (e.g. vendor, website)
+- Context menus, sortable target columns
+- Bridge selection (yabridge / vstbridge) – decision deliberately
+  postponed
 
 ---
-*Stand: Version 0.8.1 (28.11.2026)*
+*Version 0.8.2 (28.11.2026)*

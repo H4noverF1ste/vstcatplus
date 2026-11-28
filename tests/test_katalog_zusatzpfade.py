@@ -1,4 +1,4 @@
-# Version: 0.8.1 (vergeben von Dirk Arnicke, 28.11.2026)
+# Version: 0.8.2 (vergeben von Dirk Arnicke, 28.11.2026)
 """Tests for catalog extra paths (settings → catalog data).
 
 Tests the core logic of native_scannen(zusatzpfade=...):

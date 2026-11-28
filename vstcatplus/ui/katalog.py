@@ -1,4 +1,4 @@
-# Version: 0.8.1 (vergeben von Dirk Arnicke, 28.11.2026)
+# Version: 0.8.2 (vergeben von Dirk Arnicke, 28.11.2026)
 """Catalog tab (pillar 2): full plugin library with fixed columns.
 
 Name · Image · Format · Origin · Tags · Notes · Status (fixed column

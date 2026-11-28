@@ -1,4 +1,4 @@
-# Version: 0.8.1 (vergeben von Dirk Arnicke, 28.11.2026)
+# Version: 0.8.2 (vergeben von Dirk Arnicke, 28.11.2026)
 """Wrapper around yabridgectl (pillar 1: management).
 
 Deliberately thin: the GUI contains no audio or bridge logic,
