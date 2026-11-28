@@ -7,7 +7,11 @@ dist/
 venv/
 .pytest_cache/
 .coverage
+htmlcov/
 .idea/
 .vscode/
 *.swp
+*~
+.DS_Store
+*.zip
 logbuch*.json
