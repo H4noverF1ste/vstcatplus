@@ -1,11 +1,11 @@
-# Version: 0.7.2.2 (vergeben von Dirk Arnicke, 27.11.2026)
-"""Installations- und Update-Prüfung (Abschnitt 5 des Arbeitsdokuments).
+# Version: 0.8.1 (vergeben von Dirk Arnicke, 28.11.2026)
+"""Installation and update checks (section 5 of the working document).
 
-Prüft beim Start: yabridge/yabridgectl vorhanden? Welche Version?
+Checks at startup: is yabridge/yabridgectl present? Which version?
 Update-Hinweis per GitHub-Releases (offline: still + Hinweis).
-Der Ablauf bei Fehlen (erst fragen → Ordnerwahl mit Systemverzeichnis-
-Hinweis → Installationsangebot mit Bestätigung) ist als Nachfrage-Kette
-in der UI umgesetzt; diese Klasse liefert die Prüfergebnisse.
+The flow when missing (ask first, then folder pick with system-directory
+hint, then install offer with confirmation) is implemented as a question
+chain in the UI; this class provides the check results.
 """
 from __future__ import annotations
 
@@ -13,15 +13,17 @@ import json
 import re
 import urllib.error
 import urllib.request
+
+from .i18n import t
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Optional
 
-#: Einziges offizielles Verweisziel (GitHub; yabridge.org ist Fake).
+#: Only official reference target (GitHub; yabridge.org is fake).
 RELEASES_URL = "https://api.github.com/repos/robbert-vdh/yabridge/releases/latest"
-#: Systemverzeichnisse, auf die der Home-Hinweis passt.
+#: System directories the home hint applies to.
 SYSTEM_VERZEICHNISSE = ("/usr", "/usr/local", "/opt")
-#: Empfohlene benutzer-lokale Ablage (ohne Root, ohne Paketverwaltung).
+#: Recommended user-local location (no root, no package manager).
 EMPFOHLENE_ABLAGE = Path.home() / ".local" / "share" / "yabridge"
 
 
@@ -34,28 +36,28 @@ class PruefErgebnis:
     aktuellste_version: Optional[str] = None
     offline: bool = False
     im_systemverzeichnis: bool = False
-    python_version: Optional[str] = None     # Laufzeit-Umgebung der GUI
-    qt_version: Optional[str] = None         # Qt6/PyQt6 (nur Anzeige)
-    aur_hinweis: str = ""       # AUR-Text für Arch
+    python_version: Optional[str] = None     # GUI runtime environment
+    qt_version: Optional[str] = None         # Qt6/PyQt6 (display only)
+    aur_hinweis: str = ""       # AUR hint text for Arch
 
 
 def python_version() -> str:
-    """Version des interpretierenden Python 3 (Startprüfung, nur Anzeige)."""
+    """Version of the interpreting Python 3 (startup check, display only)."""
     import sys
     return ".".join(str(x) for x in sys.version_info[:3])
 
 
 def qt_version() -> Optional[str]:
-    """Qt6-Version aus PyQt6 (liesgt nur, installiert/verwaltet nichts).
+    """Qt6 version from PyQt6 (read-only, installs/manages nothing).
 
-    Wine wird bewusst NICHT mehr geprüft (Festlegung 26.11.2026):
-    Die Windows-/Wine-Seite ist Usersache; das GUI prüft nur seine
-    eigene Laufzeit-Umgebung und yabridgectl selbst.
+    Wine is deliberately NOT checked anymore (decision 2026-11-26):
+    the Windows/Wine side is the user's job; the GUI only checks its
+    own runtime environment and yabridgectl itself.
     """
     try:
         from PyQt6 import QtCore
         return QtCore.qVersion()
-    except Exception:               # ImportError oder Qt-Initialisierungsfehler
+    except Exception:               # ImportError or Qt initialization error
         return None
 
 
@@ -68,7 +70,7 @@ def ist_systemverzeichnis(pfad: Path) -> bool:
 
 
 def aktuelle_release_version(timeout: float = 5.0) -> Optional[str]:
-    """Liest die aktuelle GitHub-Release-Version; ohne Netz: None (still)."""
+    """Reads the current GitHub release version; offline: None (silent)."""
     try:
         with urllib.request.urlopen(RELEASES_URL, timeout=timeout) as antwort:
             daten = json.loads(antwort.read().decode("utf-8"))
@@ -78,7 +80,7 @@ def aktuelle_release_version(timeout: float = 5.0) -> Optional[str]:
 
 
 def version_vergleichen(a: str, b: str) -> int:
-    """-1/0/1 Versionsvergleich anhand der Zahlengruppen."""
+    """-1/0/1 version comparison based on the number groups."""
     def tupel(v: str) -> list[int]:
         return [int(x) for x in re.findall(r"\d+", v)]
     ta, tb = tupel(a), tupel(b)
@@ -90,7 +92,7 @@ def version_vergleichen(a: str, b: str) -> int:
 
 def pruefen(yabridgectl_pfad: str = "",
             update_pruefen: bool = True) -> PruefErgebnis:
-    """Kombinierte Prüfung beim Programmstart."""
+    """Combined check at program start."""
     from .yabridge import YabridgeCtl, STANDARD_INSTALL_DIR
 
     ergebnis = PruefErgebnis(gefunden=False)
@@ -112,7 +114,7 @@ def pruefen(yabridgectl_pfad: str = "",
     if update_pruefen:
         aktuell = aktuelle_release_version()
         if aktuell is None:
-            ergebnis.offline = True          # still + dezenter Hinweis
+            ergebnis.offline = True          # silent + subtle hint
         elif ergebnis.version and version_vergleichen(ergebnis.version, aktuell) < 0:
             ergebnis.update_verfuegbar = True
             ergebnis.aktuellste_version = aktuell
@@ -120,26 +122,26 @@ def pruefen(yabridgectl_pfad: str = "",
 
 
 def aur_hinweis(arch_linux: bool) -> str:
-    """AUR-Hinweis (GUI stößt keine Paketverwaltung an)."""
+    """AUR hint (the GUI never touches the package manager)."""
     if arch_linux:
-        return ("Auf Arch: yabridge-bin oder yabridge-git aus dem AUR – "
-                "oder den universellen Download aus GitHub-Release nutzen.")
+        return t("On Arch: yabridge-bin or yabridge-git from the AUR "
+                 "- or use the universal download from the GitHub release.")
     return ""
 
 
 def entpacke_release_archiv(archiv_pfad: Path, ziel: Path) -> Path:
-    """Entpackt ein yabridge-Release-Archiv nach ziel.
+    """Extracts a yabridge release archive into ziel.
 
-    Das offizielle Archiv (z. B. yabridge-5.1.1.tar.gz) enthält selbst
-    einen Ordner auf oberster Ebene ("yabridge/"). Würde man es direkt
-    nach ~/.local/share/yabridge entpacken, entstünde dort verschachtelt
-    ~/.local/share/yabridge/yabridge (Vorfall vom 24.11.2026). Deshalb:
-    erst in ein Temp-Unterverzeichnis entpacken, dann den einzigen
-    obersten Ordner strippen und die Inhalte direkt nach ziel schieben.
+    The official archive (e.g. yabridge-5.1.1.tar.gz) itself contains
+    a top-level folder ("yabridge/"). Extracting it directly
+    into ~/.local/share/yabridge would nest
+    ~/.local/share/yabridge/yabridge (incident of 2026-11-24). Hence:
+    extract into a temp subfolder first, then strip the single
+    top-level folder and move the contents directly into ziel.
 
-    Bestehende Dateien/Ordner im Ziel werden nie überschrieben.
+    Existing files/folders in the target are never overwritten.
 
-    Rückgabe: ziel (mit yabridgectl usw. direkt darin), damit die
+    Returns: ziel (with yabridgectl etc. directly inside) so the
     Installation python-lokal bleibt (kein Root, keine Paketverwaltung).
     """
     import shutil
@@ -163,6 +165,6 @@ def entpacke_release_archiv(archiv_pfad: Path, ziel: Path) -> Path:
             quelle_ordner = entpackt
         for eintrag in sorted(quelle_ordner.iterdir()):
             if (ziel / eintrag.name).exists():
-                continue                   # nichts Bestehendes überschreiben
+                continue                   # never overwrite existing files
             shutil.move(str(eintrag), str(ziel / eintrag.name))
     return ziel

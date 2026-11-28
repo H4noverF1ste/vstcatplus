@@ -1,5 +1,5 @@
-# Version: 0.7.2.2 (vergeben von Dirk Arnicke, 27.11.2026)
-"""Tests für das fortlaufende Log (Persistenz + Start-Pruefung)."""
+# Version: 0.8.1 (vergeben von Dirk Arnicke, 28.11.2026)
+"""Tests for the continuous log (persistence + startup check)."""
 import json
 import tempfile
 import unittest
@@ -35,7 +35,7 @@ class FortlaufendesLogTest(unittest.TestCase):
     def test_laden_ueber_sitzungen(self):
         log = LogBuch(datei=self.datei)
         log.info("alte Sitzung")
-        # "Neustart": neues LogBuch laedt den alten Stand
+        # "restart": a new LogBuch loads the previous state
         log2 = LogBuch(datei=self.datei)
         self.assertEqual(len(log2.eintraege), 1)
         self.assertEqual(log2.eintraege[0].text, "alte Sitzung")
@@ -57,11 +57,11 @@ class FortlaufendesLogTest(unittest.TestCase):
         self.datei.write_text("{kein json", encoding="utf-8")
         log = LogBuch(datei=self.datei)
         self.assertEqual(log.eintraege, [])
-        # und das Programm laeuft weiter:
+        # and the program keeps running:
         log.ok("trotzdem")
 
     def test_io_fehler_blockiert_nicht(self):
-        # Pfad in einer (nicht existierenden) Datei als Verzeichnis
+        # path within a (nonexistent) file used as directory
         boese = self.tmp / "blocker" / "logbuch.json"
         (self.tmp / "blocker").write_text("x", encoding="utf-8")
         log = LogBuch(datei=boese)
@@ -71,13 +71,13 @@ class FortlaufendesLogTest(unittest.TestCase):
         log = LogBuch(datei=self.datei)
         log.info("klein")
         self.assertIsNone(LogBuch.start_pruefung(self.datei))
-        # Datei unangetastet
+        # file untouched
         log2 = LogBuch(datei=self.datei)
         self.assertEqual(len(log2.eintraege), 1)
 
     def test_start_pruefung_grosse_datei_sichert_und_leert(self):
         log = LogBuch(datei=self.datei)
-        # Datei kuenstlich ueber die Grenze bringen
+        # push the file artificially past the limit
         log.warnung("Fueller")
         self.datei.write_text(
             json.dumps({"eintraege": [

@@ -1,13 +1,14 @@
-# Version: 0.7.2.2 (vergeben von Dirk Arnicke, 27.11.2026)
-"""Yabridge-Reiter (ehemals "Verwaltung"): links Quelle, rechts Ziel, Mitte Aktionszone.
+# Version: 0.8.1 (vergeben von Dirk Arnicke, 28.11.2026)
+"""Yabridge tab (formerly "Verwaltung"): source on the left, target on
+the right, action zone in the middle.
 
-Commander-Prinzip nach Dirks Vorgabe: Modus „Einfach“ zeigt nur den
-Alltags-Workflow (Quelle wählen → Einbinden & synchronisieren), Modus
-„Fortgeschritten“ zusätzlich Einzelschritte (add/rm/sync), Sync-Optionen,
-Entfernen beiderseits (Blacklist + „--prune“ bzw. Quell-Abmeldung).
-Die Installation der Windows-Plugins obliegt dem User (Festlegung
-25.11.2026): das GUI wählt nur das Verzeichnis, in das der User das
-Plugin installiert hat – kein Installer-Start, keine Wine-Konfiguration.
+Commander principle per Dirk's rule: mode "Simple" shows only the
+everyday workflow (pick source, embed & sync), mode "Advanced"
+additionally single steps (add/rm/sync), sync options, removal on
+both sides (blacklist + "--prune" or source unregistration).
+Installing Windows plugins is the user's job (decision 2026-11-25):
+the GUI only picks the directory into which the user installed the
+plugin - no installer launch, no Wine configuration.
 """
 from __future__ import annotations
 
@@ -20,6 +21,7 @@ from PyQt6.QtWidgets import (
     QWidget,
 )
 
+from ..core.i18n import t
 from ..core.yabridge import (
     ZIEL_VERZEICHNISSE, YabridgeError, quelle_scannen, quelle_warnungen,
     ziel_scannen,
@@ -43,17 +45,17 @@ class VerwaltungsReiter(QWidget):
         splitter = QSplitter(Qt.Orientation.Horizontal)
         splitter.setChildrenCollapsible(False)
 
-        # ------------------------- QUELLE (links) ---------------------
+        # ------------------------- SOURCE (left) ---------------------
         quelle = QWidget()
         q_liegen = QVBoxLayout(quelle)
         q_liegen.setContentsMargins(0, 0, 0, 0)
-        q_liegen.addWidget(QLabel("<b>Quelle (Windows-Seite)</b>"))
+        q_liegen.addWidget(QLabel(t("<b>Source (Windows side)</b>")))
         pfad_zeile = QHBoxLayout()
         self.eingabe_quelle = QLineEdit()
         self.eingabe_quelle.setPlaceholderText(
-            "z. B. Ordner mit den .dll-/.vst3-Dateien des Plugins")
+            t("e.g. folder with the plugin's .dll/.vst3 files"))
         pfad_zeile.addWidget(self.eingabe_quelle, stretch=1)
-        knopf_quelle_waehlen = QPushButton("Verzeichnis wählen…")
+        knopf_quelle_waehlen = QPushButton(t("Choose directory…"))
         knopf_quelle_waehlen.clicked.connect(self._ordner_waehlen)
         pfad_zeile.addWidget(knopf_quelle_waehlen)
         q_liegen.addLayout(pfad_zeile)
@@ -61,54 +63,54 @@ class VerwaltungsReiter(QWidget):
         self.quelle_liste.itemDoubleClicked.connect(self._quelle_waehlen)
         self.quelle_liste.itemSelectionChanged.connect(self._knopfstatus)
         q_liegen.addWidget(self.quelle_liste, stretch=1)
-        self.quelle_info = QLabel("Quelle noch nicht gewählt.", 
+        self.quelle_info = QLabel(t("Source not chosen yet."), 
                                   wordWrap=True, objectName="quellInfo")
         self.quelle_info.setProperty("class", "muted")
         q_liegen.addWidget(self.quelle_info)
         self.knopf_quelle_entfernen = QPushButton(
-            "Quellverzeichnis abmelden (rm)")
+            t("Unregister source directory (rm)"))
         self.knopf_quelle_entfernen.clicked.connect(self._quelle_abmelden)
         self.knopf_quelle_entfernen.setVisible(False)
         q_liegen.addWidget(self.knopf_quelle_entfernen)
 
-        # ------------------------- ZIEL (rechts) -----------------------
+        # ------------------------- TARGET (right) ----------------------
         ziel = QWidget()
         z_liegen = QVBoxLayout(ziel)
         z_liegen.setContentsMargins(0, 0, 0, 0)
-        z_liegen.addWidget(QLabel("<b>Ziel (yabridge-Ablage)</b>"))
+        z_liegen.addWidget(QLabel(t("<b>Target (yabridge location)</b>")))
         self.ziel_info = QLabel("", wordWrap=True)
         z_liegen.addWidget(self.ziel_info)
         self.ziel_liste = QListWidget()
         self.ziel_liste.itemSelectionChanged.connect(self._knopfstatus)
         z_liegen.addWidget(self.ziel_liste, stretch=1)
         self.knopf_ziel_entfernen = QPushButton(
-            "Auswahl deaktivieren (Blacklist)")
+            t("Deactivate selection (blacklist)"))
         self.knopf_ziel_entfernen.clicked.connect(self._ziel_entfernen)
         z_liegen.addWidget(self.knopf_ziel_entfernen)
 
-        # --------------------- AKTIONEN (Mitte) ------------------------
+        # --------------------- ACTIONS (middle) -----------------------
         mitte = QWidget()
         m_liegen = QVBoxLayout(mitte)
         m_liegen.setContentsMargins(6, 0, 6, 0)
         m_liegen.addStretch(1)
-        self.knopf_automatik = QPushButton("Einbinden &\nsynchronisieren",
+        self.knopf_automatik = QPushButton(t("Embed &\nsynchronize"),
                                            objectName="aktionGross")
         self.knopf_automatik.clicked.connect(self._automatik)
         m_liegen.addWidget(self.knopf_automatik)
 
-        # Fortgeschritten: Einzelschritte + Optionen (direkt unter dem
-        # großen Button; ohne internen Stretch, damit die MITTE-Gruppe
-        # als Ganzes vertikal zentriert bleibt)
+        # Advanced: single steps + options (directly below the
+        # big button; no internal stretch so the CENTER group
+        # stays vertically centered as a whole)
         self.knoepfe_einzelschritt = QWidget()
         e_liegen = QVBoxLayout(self.knoepfe_einzelschritt)
         e_liegen.setContentsMargins(0, 8, 0, 0)
-        knopf_add = QPushButton("Quelle registrieren (add)")
+        knopf_add = QPushButton(t("Register source (add)"))
         knopf_add.clicked.connect(lambda: self._einzelschritt("add"))
-        knopf_sync = QPushButton("1. sync (verlinken)")
+        knopf_sync = QPushButton(t("1. sync (link)"))
         knopf_sync.clicked.connect(lambda: self._einzelschritt("sync"))
         e_liegen.addWidget(knopf_add)
         e_liegen.addWidget(knopf_sync)
-        self.opt_prune = QCheckBox("--prune (entfernte Quellen aufräumen)")
+        self.opt_prune = QCheckBox(t("--prune (clean up removed sources)"))
         self.opt_verbose = QCheckBox("--verbose")
         self.opt_force = QCheckBox("--force")
         self.opt_no_verify = QCheckBox("--no-verify")
@@ -134,14 +136,14 @@ class VerwaltungsReiter(QWidget):
     def modus_setzen(self, modus: str):
         fortgeschritten = modus == "fortgeschritten"
         self.knoepfe_einzelschritt.setVisible(fortgeschritten)
-        # Im Einfach-Modus nicht advertised, sondern sinnvoll belegt:
-        self.knopf_ziel_entfernen.setVisible(True)   # Entfernen: beide Modi
+        # Not advertised in Simple mode, but usefully populated:
+        self.knopf_ziel_entfernen.setVisible(True)   # removal: both modes
         self.knopf_automatik.setText(
-            "Einbinden &\nsynchronisieren\n(add + sync)")
+            t("Embed &\nsynchronize\n(add + sync)"))
 
     def _ordner_waehlen(self):
         ordner = QFileDialog.getExistingDirectory(
-            self, "Verzeichnis des Windows-Plugins wählen",
+            self, t("Choose the Windows plugin's directory"),
             str(Path.home()))
         if ordner:
             self.quelle = Path(ordner)
@@ -149,7 +151,7 @@ class VerwaltungsReiter(QWidget):
             self._quelle_aktualisieren()
 
     def _quelle_waehlen(self, item):
-        # Doppelklick: übergeordnetes Verzeichnis der Datei als Quelle setzen
+        # double-click: set the file's parent directory as source
         pfad = Path(item.data(Qt.ItemDataRole.UserRole)).parent
         self.quelle = pfad
         self.eingabe_quelle.setText(str(pfad))
@@ -161,10 +163,11 @@ class VerwaltungsReiter(QWidget):
             return
         treffer = quelle_scannen(self.quelle)
         risiko = quelle_warnungen(self.quelle)
-        hinweis = ("\n⚠ RISIKO: siehe Warnung vor dem Einbinden!"
+        hinweis = (t("\n⚠ RISK: see the warning before embedding!")
                    if risiko else "")
         self.quelle_info.setText(
-            f"Quell-Verzeichnis: {self.quelle} · {len(treffer)} Plugins gefunden"
+            t("Source directory: {quelle} · {anzahl} plugins found")
+              .format(quelle=self.quelle, anzahl=len(treffer))
             + hinweis)
         for e in treffer:
             eintrag = QListWidgetItem(f"{e.name} · {e.format} · {e.bits}")
@@ -172,10 +175,11 @@ class VerwaltungsReiter(QWidget):
             self.quelle_liste.addItem(eintrag)
         if not treffer:
             self.quelle_info.setText(
-                "Quell-Verzeichnis enthält keine Windows-Plugins "
-                "(erkannt: .dll, .vst3 – einzeln oder als Bundle-Ordner –, "
-                ".clap-win).\nTipp: bei VST3 genügt es, den Ordner DIREKT "
-                "über dem Plugin (oder das .vst3-Bundle selbst) zu wählen.")
+                t("The source directory contains no Windows plugins "
+                  "(recognized: .dll, .vst3 - individually or as bundle "
+                  "folder -, .clap-win).\nTip: for VST3 it suffices to "
+                  "choose the folder DIRECTLY above the plugin (or the "
+                  ".vst3 bundle itself)."))
         self._knopfstatus()
 
     def _ziel_aktualisieren(self):
@@ -185,7 +189,7 @@ class VerwaltungsReiter(QWidget):
             " · ".join(f"{fmt}: {pfad}" for fmt, pfad in
                        ZIEL_VERZEICHNISSE.items()))
         for e in eintraege:
-            status = "✓ verlinkt" if e['verlinkt'] else "–"
+            status = t("✓ linked") if e['verlinkt'] else "–"
             eintrag = QListWidgetItem(
                 f"{e['name']} · {e['format']} · {status}")
             eintrag.setData(Qt.ItemDataRole.UserRole, e['pfad'])
@@ -200,18 +204,18 @@ class VerwaltungsReiter(QWidget):
             bool(self.ziel_liste.currentItem()))
 
     # ------------------------------------------------------------------
-    # Aktionen: alle laufen über YabridgeCtl (nie direkt aufs Dateisystem)
+    # Actions: all go through YabridgeCtl (never touch the filesystem directly)
     def _quelle_erlaubt(self) -> bool:
-        """Rekurs-Schutz (Lehre aus dem yabridge/yabridge-Vorfall):
-        gefährliche Quell-Lagen nur nach ausdrücklicher Bestätigung."""
+        """Recursion guard (lesson from the yabridge/yabridge incident):
+        risky source locations only after explicit confirmation."""
         from pathlib import Path as _P
         warnungen = quelle_warnungen(_P(str(self.quelle)))
         if not warnungen:
             return True
         from .dialoge import frage
-        text = ("⚠ WARNUNG – diese Quelle ist gefährlich:\n\n"
+        text = (t("⚠ WARNING - this source is dangerous:\n\n")
                 + "\n\n".join("- " + w for w in warnungen)
-                + "\n\nWirklich fortfahren?")
+                + t("\n\nReally continue?"))
         return frage(self, "vstCAT+", text, standard_nein=True)
 
     def _automatik(self):
@@ -219,7 +223,8 @@ class VerwaltungsReiter(QWidget):
             return
         if not self._quelle_erlaubt():
             self.fenster.log_reiter.buch.warnung(
-                f"Abgebrochen: riskante Quelle {self.quelle}.")
+                t("Aborted: risky source {quelle}.")
+                  .format(quelle=self.quelle))
             return
         self._ausfuehren(
             lambda ctl: ctl.einbinden_und_synchronisieren(
@@ -234,7 +239,8 @@ class VerwaltungsReiter(QWidget):
             if welcher == "add" and self.quelle:
                 if not self._quelle_erlaubt():
                     self.fenster.log_reiter.buch.warnung(
-                        f"Abgebrochen: riskante Quelle {self.quelle}.")
+                        t("Aborted: risky source {quelle}.")
+                          .format(quelle=self.quelle))
                     return
                 ergebnis = ctl.add(self.quelle)
             else:
@@ -247,7 +253,7 @@ class VerwaltungsReiter(QWidget):
             self._melde(str(fehler), "warning")
             return
         self.fenster.log_reiter.buch.verarbeite_aufruf(ergebnis)
-        self._melde("yabridgectl beendet.", "ok" if ergebnis.ok else "warn")
+        self._melde(t("yabridgectl finished."), "ok" if ergebnis.ok else "warn")
         self._ziel_aktualisieren()
 
     def _ausfuehren(self, funktion):
@@ -261,35 +267,36 @@ class VerwaltungsReiter(QWidget):
             self.fenster.log_reiter.buch.verarbeite_aufruf(e)
 
     def _quelle_abmelden(self):
-        """Quellverzeichnis aus der Registrierung nehmen ('rm').
+        """Remove a source directory from the registration ('rm').
 
-        Bewusst OHNE automatisches 'sync --prune': prune entfernt
-        verwaiste Dateien global in den yabridge-Ablagen; das gehört
-        hinter eine eigene, klar benannte Aktion (fortgeschrittener
-        Modus, Checkbox --prune beim sync), nicht hinter rm.
+        Deliberately WITHOUT automatic 'sync --prune': prune removes
+        orphaned files globally in the yabridge locations; that belongs
+        behind its own clearly named action (Advanced mode, --prune
+        checkbox during sync), not behind rm.
         """
         if not self.quelle:
             return
         from .dialoge import frage
         antwort = frage(
             self, "vstCAT+",
-            f"Quellverzeichnis abmelden?\n\n"
-            f"  yabridgectl rm \"{self.quelle}\"\n\n"
-            "Bestehende Verlinkungen bleiben zunächst bestehen; sie "
-            "werden erst beim nächsten sync entfernt bzw. mit der "
-            "Option --prune aufgeräumt.")
+            t("Unregister source directory?\n\n")
+            + f"  yabridgectl rm \"{self.quelle}\"\n\n"
+            + t("Existing links remain at first; they are only removed "
+                "at the next sync or cleaned up with the --prune "
+                "option."))
         if not antwort:
             return
         self._ausfuehren(lambda ctl: [ctl.rm(self.quelle)])
         self._ziel_aktualisieren()
 
     def _ziel_entfernen(self):
-        """Deaktiviert EIN Plugin gezielt: 'blacklist add <Pfad>' + 'sync'.
+        """Deactivates ONE plugin specifically: 'blacklist add <path>' +
+        'sync'.
 
-        Kein globales 'sync --prune' mehr: prune entfernt verwaiste
-        Dateien in ALLEN yabridge-Ablagen und ist dafür da, nach 'rm'
-        einer Quelle aufzuräumen – nie als Nebenwirkung eines
-        Einzel-Buttons. (Lehre aus dem airwindows-Vorfall, 23.11.2026.)
+        No more global 'sync --prune': prune removes orphaned files in
+        ALL yabridge locations and is meant to clean up after 'rm' of a
+        source - never as a side effect of a single button. (Lesson
+        from the airwindows incident, 2026-11-23.)
         """
         eintrag = self.ziel_liste.currentItem()
         if not eintrag:
@@ -299,13 +306,13 @@ class VerwaltungsReiter(QWidget):
         from .dialoge import frage
         antwort = frage(
             self, "vstCAT+",
-            f"„{name}“ deaktivieren?\n\n"
-            f"Ausgeführt wird genau:\n"
-            f"  yabridgectl blacklist add \"{pfad}\"\n"
-            f"  yabridgectl sync\n\n"
-            "Der Blacklist-Eintrag selbst löscht nichts; das folgende "
-            "sync entfernt nur den Link DIESES Plugins. Andere "
-            "Plugins und native Installationen bleiben unberührt.")
+            t('Deactivate "{name}"?\n\n').format(name=name)
+            + t("Executed exactly:\n")
+            + f"  yabridgectl blacklist add \"{pfad}\"\n"
+            + f"  yabridgectl sync\n\n"
+            + t("The blacklist entry itself deletes nothing; the "
+                "following sync only removes THIS plugin's link. Other "
+                "plugins and native installations remain untouched."))
         if not antwort:
             return
         ctl = self.fenster.ctl
@@ -318,7 +325,7 @@ class VerwaltungsReiter(QWidget):
         self.fenster.log_reiter.buch.verarbeite_aufruf(ergebnis1)
         self.fenster.log_reiter.buch.verarbeite_aufruf(ergebnis2)
         if not (ergebnis1.ok and ergebnis2.ok):
-            self._melde("Deaktivieren schlug fehl – Details im Reiter Log.",
+            self._melde(t("Deactivation failed - details in the Log tab."),
                         "warning")
         self._ziel_aktualisieren()
 

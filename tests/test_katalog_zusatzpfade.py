@@ -1,9 +1,9 @@
-# Version: 0.7.2.2 (vergeben von Dirk Arnicke, 27.11.2026)
-"""Tests für die Katalog-Zusatzpfade (Einstellungen → Katalogdaten).
+# Version: 0.8.1 (vergeben von Dirk Arnicke, 28.11.2026)
+"""Tests for catalog extra paths (settings → catalog data).
 
-Prüft die Kernlogik von native_scannen(zusatzpfade=...):
+Tests the core logic of native_scannen(zusatzpfade=...):
 Formats-Erkennung je Fund, fehlende Pfade still, Deduplizierung
-gegenüber den Standard-Suchpfaden.
+versus the default search paths.
 """
 import tempfile
 import unittest
@@ -30,10 +30,10 @@ class ZusatzpfadScanTest(unittest.TestCase):
             "EinBundle.vst3": "VST3",
             "eins.so": "VST2",
             "zwei.clap": "CLAP",
-        })   # .txt wird ignoriert
+        })   # .txt is ignored
 
     def test_fehlender_pfad_still(self):
-        # darf kein Fehler sein und nichts beitragen
+        # must not be an error and must contribute nothing
         self.assertEqual(native_scannen([self.basis / "gibt_es_nicht"]), [])
 
     def test_doppelter_aufruf_ohne_duplikate(self):
@@ -42,7 +42,7 @@ class ZusatzpfadScanTest(unittest.TestCase):
         self.assertEqual(len(schluessel), len(set(schluessel)))
 
     def test_ohne_argument_unveraendert(self):
-        # Rückwärts-Kompatibilität: native_scannen() ohne Zusatzpfade
+        # backwards compatibility: native_scannen() without extra paths
         ergebnis = native_scannen()
         self.assertIsInstance(ergebnis, list)
         for e in ergebnis:

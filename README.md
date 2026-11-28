@@ -99,4 +99,4 @@ das Plugin installiert hat, und verwaltet das Einbinden/Synchronisieren.
   Beobachtung läuft separat (kein Programm-Bestandteil)
 
 ---
-*Stand: Version 0.7.2.2 (27.11.2026)*
+*Stand: Version 0.8.1 (28.11.2026)*

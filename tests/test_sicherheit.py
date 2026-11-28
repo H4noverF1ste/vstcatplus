@@ -1,16 +1,16 @@
-# Version: 0.7.2.2 (vergeben von Dirk Arnicke, 27.11.2026)
-"""Sicherheitstest nach dem airwindows-Vorfall (24.11.2026, Dirks Bericht):
+# Version: 0.8.1 (vergeben von Dirk Arnicke, 28.11.2026)
+"""Security test after the airwindows incident (2026-11-24, Dirk's report):
 
 Kernfrage: Kann irgendeine GUI-Aktion (add / rm / sync / blacklist /
-Deaktivieren) JE eine Datei außerhalb der yabridge-Ablagen entfernen?
+disable) remove a single file outside the yabridge locations?
 
 Der Mock modelliert Verlinkungen in einem isolierten Ziel-Ordner; native
-Plugin-Dateien liegen in getrennten "Heimat"-Verzeichnissen. Der Test
-spielt den kompletten Arbeitsablauf MEHRFACH durch (drei Durchläufe mit
-aufsteigender Operationsdichte) und verifiziert nach jedem Schritt:
-  - native Dateien sind unverändert vorhanden (Inhalt + Anzahl)
-  - der Ziel-Ordner enthält genau das erwartete Bild
-  - keine Datei außerhalb von ZIEL wurde je verändert
+plugin files live in separate "home" directories. The test
+replays the complete workflow MULTIPLE times (three passes with
+increasing operation density) and verifies after every step:
+  - native files are present unchanged (content + count)
+  - the target folder contains exactly the expected picture
+  - no file outside of ZIEL was ever modified
 """
 import os
 import shutil
@@ -30,8 +30,8 @@ class SicherheitsDurchlaeufeTest(unittest.TestCase):
         self.tmp = Path(tempfile.mkdtemp())
         self.ziel = self.tmp / "ablage"
         self.ziel.mkdir()
-        # Native Verzeichnisse (NICHT den yabridge-Ablagen unterstellt)
-        self.native_vst3 = self.tmp / "home" / ".vst3"            # direkt, ohne /yabridge
+        # Native directories (NOT assumed under the yabridge locations)
+        self.native_vst3 = self.tmp / "home" / ".vst3"            # direct, no /yabridge
         self.native_lv2 = self.tmp / "home" / ".lv2"
         for d, dateien in [(self.native_vst3, ["Airwindows_TapeTo8.vst3",
                                                "Airwindows_DistyDA.vst3"]),
@@ -43,7 +43,7 @@ class SicherheitsDurchlaeufeTest(unittest.TestCase):
                               for d in (self.native_vst3, self.native_lv2)
                               for p in d.iterdir()}
 
-        # Windows-Quellen mit zwei Plugins
+        # Windows sources with two plugins
         self.quelle = self.tmp / "quelle"
         (self.quelle / "Plugins").mkdir(parents=True)
         (self.quelle / "Plugins" / "Alpha.dll").write_bytes(b"MZ-windows-vst2")
@@ -62,7 +62,7 @@ class SicherheitsDurchlaeufeTest(unittest.TestCase):
         shutil.rmtree(self.tmp, ignore_errors=True)
 
     def _laufen(self, argumente):
-        """Führt den Mock mit der Test-Umgebung aus (wie YabridgeCtl._laufen)."""
+        """Runs the mock with the test environment (like YabridgeCtl._laufen)."""
         import subprocess
         aus = subprocess.run([str(MOCK), *argumente], capture_output=True,
                              text=True, env=self.ctl._umgebung, timeout=30)
@@ -73,10 +73,10 @@ class SicherheitsDurchlaeufeTest(unittest.TestCase):
             self.assertTrue(Path(pfad).exists(),
                             f"NATIVE DATEI VERLOREN: {pfad}")
             self.assertEqual(Path(pfad).read_bytes(), inhalt,
-                             f"NATIVE DATEI VERÄNDERT: {pfad}")
+                             f"NATIVE FILE MODIFIED: {pfad}")
 
     def test_drei_durchlaeufe_workflow(self):
-        """Durchlauf 1: normaler Workflow; 2: mit Deaktivieren; 3: mit prune."""
+        """Pass 1: normal workflow; 2: with disabling; 3: with prune."""
         ziel_bild = self.ziel
 
         # --- Durchlauf 1: add + sync -------------------------------
@@ -88,31 +88,31 @@ class SicherheitsDurchlaeufeTest(unittest.TestCase):
         self.assertEqual(verlinkt, ["Alpha.dll", "Soundpaint V.vst3"], aus)
         self._native_unversehrt()
 
-        # --- Durchlauf 2: Deaktivieren eines Plugins (Blacklist + sync) ---
+        # --- Run 2: deactivating a plugin (blacklist + sync) ---
         pfad_alpha = str(self.quelle / "Plugins" / "Alpha.dll")
         code, aus = self._laufen(["blacklist", "add", pfad_alpha])
         self.assertEqual(code, 0, aus)
         code, aus = self._laufen(["sync"])
         self.assertEqual(code, 0, aus)
         verlinkt = sorted(p.name for p in ziel_bild.iterdir())
-        # Alpha darf weg sein, Soundpaint MUSS noch da sein:
+        # Alpha may be gone, Soundpaint MUST still be there:
         self.assertEqual(verlinkt, ["Soundpaint V.vst3"], aus)
         self._native_unversehrt()
-        # Natives dürfen nie im yabridge-Ziel gewesen sein:
+        # Natives must never have been in the yabridge target:
         self.assertFalse((ziel_bild / "Airwindows_TapeTo8.vst3").exists())
 
-        # --- Durchlauf 3: rm + sync --prune (aufräumen) --------------
+        # --- Pass 3: rm + sync --prune (cleanup) -----------------------
         code, aus = self._laufen(["rm", str(self.quelle / "Plugins")])
         self.assertEqual(code, 0, aus)
         code, aus = self._laufen(["sync", "--prune"])
         self.assertEqual(code, 0, aus)
-        #Jetzt sind die Quellen abgemeldet => Links sind verwaist => prune räumt
+        # Sources are now unregistered => links orphaned => prune cleans up
         verlinkt = sorted(p.name for p in ziel_bild.iterdir())
-        self.assertEqual(verlinkt, [], f"prune hätte alles entfernen müssen: {aus}")
+        self.assertEqual(verlinkt, [], f"prune should have removed everything: {aus}")
         self._native_unversehrt()
 
     def test_blacklist_und_sync_greifen_nie_ausserhalb(self):
-        """Blacklist-Einträge belassen IEine fremde Datei unangetastet."""
+        """Blacklist entries keep a foreign file untouched."""
         fremd = self.tmp / "fremd" / "wichtig.txt"
         fremd.parent.mkdir(exist_ok=True)
         fremd.write_text("unantastbar")
@@ -128,7 +128,7 @@ class SicherheitsDurchlaeufeTest(unittest.TestCase):
             self.assertEqual(fremd.read_text(), "unantastbar")
 
     def test_sync_ohne_prune_laesst_verwaistes_stehen(self):
-        """rm + sync OHNE prune: Links bleiben, bis prune ausdrücklich."""
+        """rm + sync WITHOUT prune: links stay until prune explicitly."""
         self._laufen(["add", str(self.quelle / "Plugins")])
         self._laufen(["sync"])
         self._laufen(["rm", str(self.quelle / "Plugins")])
@@ -146,9 +146,9 @@ if __name__ == "__main__":
 
 
 class RekursSchutzTest(unittest.TestCase):
-    """Nach dem yabridge/yabridge-Vorfall: gefährliche Quell-Lagen
-    müssen erkannt und angezeigt werden (Dirks ls: 12-fach verschachtelte
-    yabridge-Ordner, weil ~/.vst und ~/.vst3 registriert waren)."""
+    """After the yabridge/yabridge incident: risky source situations
+    must be detected and displayed (Dirk's ls: 12-fold nested
+    yabridge folder, because ~/.vst and ~/.vst3 were registered)."""
 
     def test_vst3_als_quelle_wird_gewarnt(self):
         
@@ -156,7 +156,7 @@ class RekursSchutzTest(unittest.TestCase):
         from pathlib import Path
         vst3 = Path.home() / ".vst3"
         warnungen = quelle_warnungen(vst3)
-        self.assertTrue(any("yabridge-Ablage" in w for w in warnungen),
+        self.assertTrue(any("yabridge location" in w for w in warnungen),
                         warnungen)
 
     def test_unproblematische_quelle_ohne_warnung(self):
@@ -170,18 +170,18 @@ class RekursSchutzTest(unittest.TestCase):
         from pathlib import Path
         quelle = Path.home() / ".vst3" / "yabridge" / "yabridge"
         warnungen = quelle_warnungen(quelle)
-        self.assertTrue(any("INNERHALB" in w for w in warnungen), warnungen)
+        self.assertTrue(any("INSIDE" in w for w in warnungen), warnungen)
 
     def test_home_als_quelle_wird_gewarnt(self):
         from vstcatplus.core.yabridge import quelle_warnungen
         from pathlib import Path
         warnungen = quelle_warnungen(Path.home())
-        self.assertTrue(any("Home-Verzeichnis" in w for w in warnungen),
+        self.assertTrue(any("home directory" in w for w in warnungen),
                         warnungen)
 
 
 class KatalogNativeTrennungTest(unittest.TestCase):
-    """Der Katalog darf die yabridge-Ablage in ~/.vst3 nicht als
+    """The catalog must not treat the yabridge location in ~/.vst3 as
     'native' Plugins einsammeln."""
 
     def test_native_scan_ignoriert_yabridge_ablage(self):
@@ -191,7 +191,7 @@ class KatalogNativeTrennungTest(unittest.TestCase):
         from vstcatplus.core import catalog
         with tempfile.TemporaryDirectory() as tmp:
             home = Path(tmp)
-            # ~/.vst3 mit echter Ablage + echtem nativen Plugin daneben
+            # ~/.vst3 with real location + real native plugin next to it
             (home / ".vst3" / "yabridge" / "Kontakt 7.vst3").mkdir(parents=True)
             (home / ".vst3" / "airwindows" / "TapeTo8.vst3").mkdir(parents=True)
             alt_ziel = dict(yb.ZIEL_VERZEICHNISSE)
@@ -199,8 +199,8 @@ class KatalogNativeTrennungTest(unittest.TestCase):
             try:
                 yb.ZIEL_VERZEICHNISSE["VST3"] = home / ".vst3" / "yabridge"
                 catalog.NATIVE_SUCHPFADE["VST3"] = [
-                    home / ".vst3",           # enthält die Ablage -> kritisch
-                    home / ".vst3" / "airwindows"]   # die nativen Plugins
+                    home / ".vst3",           # contains the location -> critical
+                    home / ".vst3" / "airwindows"]   # the native plugins
                 treffer = catalog.native_scannen()
             finally:
                 yb.ZIEL_VERZEICHNISSE.clear()
@@ -208,7 +208,7 @@ class KatalogNativeTrennungTest(unittest.TestCase):
                 catalog.NATIVE_SUCHPFADE["VST3"] = alt_native
             namen = [e.name for e in treffer]
             self.assertIn("TapeTo8.vst3", [Path(n).name for n in namen],
-                          "das echte native Plugin muss gefunden werden")
+                          "the real native plugin must be found")
             self.assertFalse(
                 any("Kontakt" in n for n in namen),
-                f"Ablage-Inhalt darf nicht als native gelten: {namen}")
+                f"location content must not count as native: {namen}")

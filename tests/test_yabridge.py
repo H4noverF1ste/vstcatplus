@@ -1,5 +1,5 @@
-# Version: 0.7.2.2 (vergeben von Dirk Arnicke, 27.11.2026)
-"""Tests für den yabridgectl-Wrapper gegen den Mock (kein PyQt6 nötig)."""
+# Version: 0.8.1 (vergeben von Dirk Arnicke, 28.11.2026)
+"""Tests for the yabridgectl wrapper against the mock (no PyQt6 needed)."""
 import os
 import stat
 import tempfile
@@ -16,7 +16,7 @@ MOCK = Path(__file__).parent / "mock_yabridgectl"
 
 class YabridgeWrapperTest(unittest.TestCase):
     def setUp(self):
-        # Binary-Pfad auf den Mock zwingen (Umgebungseinstellung).
+        # force the binary path to the mock (environment setting).
         self.ctl = YabridgeCtl(binary=MOCK)
         os.chmod(MOCK, os.stat(MOCK).st_mode | stat.S_IEXEC)
 
@@ -77,7 +77,7 @@ class ScanTest(unittest.TestCase):
             (basis / "Alpha.dll").write_bytes(b"\x00" * 64)
             (basis / "Bravo.vst3").mkdir()
             (basis / "liesmich.txt").write_text("x")
-            # Einzelne .vst3-Datei (wie Soundpaint) muss erkannt werden
+            # A single .vst3 file (like Soundpaint) must be recognized
             (basis / "Soundpaint V.vst3").write_bytes(b"MZ\x00" * 8)
             eintraege = quelle_scannen(basis)
             namen = sorted(e.name for e in eintraege)
@@ -96,7 +96,7 @@ class ScanTest(unittest.TestCase):
 
 class QuellSonderfaelleTest(unittest.TestCase):
     def test_quelle_ist_vst3_bundle(self):
-        # Der Nutzer wählt das Bundle selbst als Quelle an
+        # the user picks the bundle itself as the source
         with tempfile.TemporaryDirectory() as basis:
             bundle = Path(basis) / "Soundpaint V.vst3"
             (bundle / "Contents" / "x86_64-win").mkdir(parents=True)
@@ -107,7 +107,7 @@ class QuellSonderfaelleTest(unittest.TestCase):
 
 
     def test_soundpaint_layout(self):
-        # Dirks echter Fall: Bundle mit nicht-konformer Innen-Datei
+        # Dirk's real case: bundle with non-conforming inner file
         # .../VST3/Soundpaint V.vst3/Contents/x86_64-win/Soundpaint V.vst3
         pe = bytearray(128)
         pe[0:2] = b"MZ"
@@ -119,16 +119,16 @@ class QuellSonderfaelleTest(unittest.TestCase):
             innen = vst3_root / "Soundpaint V.vst3" / "Contents" / "x86_64-win"
             innen.mkdir(parents=True)
             (innen / "Soundpaint V.vst3").write_bytes(bytes(pe))
-            # 1) Quelle = VST3-Ordner darüber
+            # 1) source = the VST3 folder above
             treffer = quelle_scannen(vst3_root)
             self.assertEqual([e.name for e in treffer], ["Soundpaint V.vst3"])
             self.assertEqual(treffer[0].format, "VST3")
             self.assertEqual(treffer[0].bits, "64-Bit")
-            # 2) Quelle = das Bundle selbst
+            # 2) source = the bundle itself
             treffer = quelle_scannen(vst3_root / "Soundpaint V.vst3")
             self.assertEqual(len(treffer), 1)
             self.assertEqual(treffer[0].bits, "64-Bit")
-            # 3) Quelle = der x86_64-win-Ordner (Einzeldatei)
+            # 3) source = the x86_64-win folder (single file)
             treffer = quelle_scannen(innen)
             self.assertEqual([e.format for e in treffer], ["VST3"])
 

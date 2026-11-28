@@ -1,5 +1,5 @@
-# Version: 0.7.2.2 (vergeben von Dirk Arnicke, 27.11.2026)
-"""Tests für Katalog (Säule 2) und Log-Buch."""
+# Version: 0.8.1 (vergeben von Dirk Arnicke, 28.11.2026)
+"""Tests for the catalog (pillar 2) and the log book."""
 import json
 import tempfile
 import unittest
@@ -28,11 +28,11 @@ class KatalogTest(unittest.TestCase):
         self.katalog.eintraege[eintrag.schluessel] = eintrag
         self.katalog.notiz_setzen(eintrag.schluessel, "für Bassflächen")
         self.katalog.tag_hinzufuegen(eintrag.schluessel, "#Synth")
-        # neu laden (Persistenz!)
+        # reload (persistence!)
         katalog2 = Katalog(datadatei=self.datadatei)
         e = katalog2.eintraege[eintrag.schluessel]
         self.assertEqual(e.notiz, "für Bassflächen")
-        self.assertEqual(e.tags, ["Synth"])     # '#' wird abgeschnitten
+        self.assertEqual(e.tags, ["Synth"])     # '#' is stripped
 
     def test_tag_duplikate_vermeiden(self):
         eintrag = KatalogEintrag(schluessel="X#VST3#native", name="X",
@@ -57,7 +57,7 @@ class KatalogTest(unittest.TestCase):
         self.assertEqual(len(self.katalog.suchen(format_="LV2")), 1)
         self.assertEqual(len(self.katalog.suchen(herkunft="native")), 2)
         self.assertEqual(len(self.katalog.suchen(tag="Synth")), 2)
-        treffer = self.katalog.suchen(text="pads")     # Notiz wird durchsucht
+        treffer = self.katalog.suchen(text="pads")     # notes are searched
         self.assertEqual([e.name for e in treffer], ["Alpha"])
         self.assertEqual([e.name for e in self.katalog.suchen(text="surge")],
                          ["Surge XT"])
@@ -86,9 +86,9 @@ class KatalogTest(unittest.TestCase):
 
 class LogBuchTest(unittest.TestCase):
     def setUp(self):
-        # Isolierte Log-Datei je Test: Das Log ist seit 0.7.2
+        # Isolated log file per test: since 0.7.2 the log is
         # fortlaufend (laedt + schreibt STANDARD_DATEI) – Tests
-        # duerfen niemals die echte Datei anfassen.
+        # must never touch the real file.
         self.tmp = tempfile.TemporaryDirectory()
         import pathlib
         self.datei = pathlib.Path(self.tmp.name) / "logbuch.json"
@@ -117,7 +117,7 @@ class LogBuchTest(unittest.TestCase):
         log.ok("Zeile 1")
         with tempfile.TemporaryDirectory() as tmp:
             ziel = Path(tmp) / "log.txt"
-        # (Export-Inhalt hier indirekt über Rückgabewert geprüft)
+        # (export content checked indirectly via return value here)
         self.assertEqual(log.exportieren("/tmp/testlog-export.txt"), 1)
 
 

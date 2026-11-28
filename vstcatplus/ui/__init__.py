@@ -1,2 +1,2 @@
-# Version: 0.7.2.2 (vergeben von Dirk Arnicke, 27.11.2026)
-"""Qt-Oberfläche (PyQt6, min. 6.2)."""
+# Version: 0.8.1 (vergeben von Dirk Arnicke, 28.11.2026)
+"""Qt user interface (PyQt6, min. 6.2)."""

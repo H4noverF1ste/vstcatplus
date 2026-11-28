@@ -1,10 +1,10 @@
-# Version: 0.7.2.2 (vergeben von Dirk Arnicke, 27.11.2026)
-"""Katalog-Reiter (Säule 2): volle Plugin-Bibliothek mit festen Spalten.
+# Version: 0.8.1 (vergeben von Dirk Arnicke, 28.11.2026)
+"""Catalog tab (pillar 2): full plugin library with fixed columns.
 
-Name · Format · Herkunft · Tags · Notizen · Status (feste Spaltenbreiten,
-identisch in beiden Modi). Einfach: schlichte Liste, Bearbeitung per
-Doppelklick. Fortgeschritten: zusätzlich Inline-Bearbeitung (Notiz
-speichern, Tag hinzufügen) und Import/Export der Katalogdaten.
+Name · Image · Format · Origin · Tags · Notes · Status (fixed column
+widths, identical in both modes). Simple: plain list, editing via
+double-click. Advanced: additionally inline editing (save note,
+add tag) and import/export of the catalog data.
 """
 from __future__ import annotations
 
@@ -19,12 +19,13 @@ from PyQt6.QtWidgets import (
 )
 
 from ..core.catalog import STANDARD_DATADATEI, Katalog
+from ..core.i18n import t
 from . import theme as themen_modul
 
-SPALTEN = ["Name", "Bild", "Format", "Herkunft", "Tags", "Notizen", "Status"]
+SPALTEN = ["Name", "Image", "Format", "Origin", "Tags", "Notes", "Status"]
 BREITEN = [190, 84, 70, 130, 260, 380, 150]
 
-#: Spalten-Indizes (verschieben sich mit der Bild-Spalte)
+#: Column indices (shift with the image column)
 SPALTE_BILD = 1
 SPALTE_HERKUNFT = 3
 SPALTE_TAGS = 4
@@ -47,17 +48,20 @@ class KatalogReiter(QWidget):
         liegen = QVBoxLayout(self)
         liegen.setContentsMargins(8, 8, 8, 8)
 
-        # Werkzeugleiste: Suche + drei Filter (fester Zug, beide Modi)
+        # toolbar: search + three filters (fixed set, both modes)
         werkzeug = QHBoxLayout()
         self.suche = QLineEdit()
-        self.suche.setPlaceholderText("Suche: Name, Hersteller, Tag …")
+        self.suche.setPlaceholderText(t("Search: name, vendor, tag …"))
         self.suche.textChanged.connect(self.aktualisieren)
         self.filter_format = QComboBox()
-        self.filter_format.addItems(["Format: alle", "VST2", "VST3", "CLAP", "LV2"])
+        self.filter_format.addItems([t("Format: all"), "VST2", "VST3", "CLAP", "LV2"])
         self.filter_format.currentIndexChanged.connect(self.aktualisieren)
         self.filter_herkunft = QComboBox()
-        self.filter_herkunft.addItems(["Herkunft: alle", "native",
-                                       "gebridgt (Wine)"])
+        # Origin values stay German in the DATA layer (they are part of
+        # the persistent keys); the display layer translates them.
+        self.herkunft_werte = ("native", "gebridgt (Wine)")
+        self.filter_herkunft.addItems(
+            [t("Origin: all")] + [t(w) for w in self.herkunft_werte])
         self.filter_herkunft.currentIndexChanged.connect(self.aktualisieren)
         self.filter_tag = QComboBox()
         self.filter_tag.currentIndexChanged.connect(self.aktualisieren)
@@ -65,10 +69,10 @@ class KatalogReiter(QWidget):
         werkzeug.addWidget(self.filter_format)
         werkzeug.addWidget(self.filter_herkunft)
         werkzeug.addWidget(self.filter_tag)
-        # Fortgeschritten: Katalogdaten-Import/Export in der Werkzeugleiste
-        self.knopf_export = QPushButton("Katalogdaten exportieren")
+        # Advanced: catalog import/export in the toolbar
+        self.knopf_export = QPushButton(t("Export catalog data"))
         self.knopf_export.clicked.connect(self._export)
-        self.knopf_import = QPushButton("Katalogdaten importieren…")
+        self.knopf_import = QPushButton(t("Import catalog data…"))
         self.knopf_import.clicked.connect(self._import)
         werkzeug.addWidget(self.knopf_export)
         werkzeug.addWidget(self.knopf_import)
@@ -76,19 +80,19 @@ class KatalogReiter(QWidget):
         liegen.addLayout(werkzeug)
         liegen.addWidget(self.zaehler)
 
-        # Liste mit festen Spaltenbreiten
+        # list with fixed column widths
         self.tabelle = QTableWidget(0, len(SPALTEN))
-        self.tabelle.setHorizontalHeaderLabels(SPALTEN)
+        self.tabelle.setHorizontalHeaderLabels([t(s) for s in SPALTEN])
         self.tabelle.verticalHeader().setVisible(False)
-        # 1,5-fache Zeilenhöhe (57 px statt Standard ~38), Icon 72×72.
+        # 1.5x row height (57 px instead of default ~38), icon 72x72.
         self.tabelle.verticalHeader().setDefaultSectionSize(57)
         self.tabelle.setIconSize(QSize(72, 72))
         self.tabelle.setEditTriggers(QTableWidget.EditTrigger.DoubleClicked |
                                      QTableWidget.EditTrigger.EditKeyPressed)
         self.tabelle.setWordWrap(False)
         self.tabelle.cellChanged.connect(self._zelle_geaendert)
-        # Doppelklick auf die Bild-Spalte: Bild auswählen (nicht editierbar
-        # als Text, deshalb eigener Klick-Kanal)
+        # double-click on the image column: pick image (not editable
+        # as text, hence a dedicated click channel)
         self.tabelle.cellDoubleClicked.connect(self._zelle_doppelklick)
         kopf = self.tabelle.horizontalHeader()
         kopf.setSectionResizeMode(QHeaderView.ResizeMode.Fixed)
@@ -96,15 +100,15 @@ class KatalogReiter(QWidget):
             self.tabelle.setColumnWidth(i, breite)
         liegen.addWidget(self.tabelle, stretch=1)
 
-        # Fortgeschritten: Inline-Bearbeitung unter der Liste
+        # Advanced: inline editing below the list
         self.bearbeiten = QWidget()
         b_liegen = QHBoxLayout(self.bearbeiten)
         b_liegen.setContentsMargins(0, 6, 0, 0)
-        self.knopf_notiz = QPushButton("Notiz speichern")
+        self.knopf_notiz = QPushButton(t("Save note"))
         self.knopf_notiz.clicked.connect(self._notiz_speichern)
-        self.knopf_tag_plus = QPushButton("+ Tag hinzufügen…")
+        self.knopf_tag_plus = QPushButton(t("+ Add tag…"))
         self.knopf_tag_plus.clicked.connect(self._tag_hinzufuegen)
-        self.knopf_tag_minus = QPushButton("Tag entfernen")
+        self.knopf_tag_minus = QPushButton(t("Remove tag"))
         self.knopf_tag_minus.clicked.connect(self._tag_entfernen)
         b_liegen.addWidget(self.knopf_notiz)
         b_liegen.addWidget(self.knopf_tag_plus)
@@ -118,7 +122,7 @@ class KatalogReiter(QWidget):
         self.knopf_import.setVisible(fortgeschritten)
         self.bearbeiten.setVisible(fortgeschritten)
         if not fortgeschritten:
-            # Einfach: Bearbeitung nur per Doppelklick in die Zelle
+            # Simple: editing only via double-click into the cell
             self.tabelle.setEditTriggers(
                 QTableWidget.EditTrigger.DoubleClicked |
                 QTableWidget.EditTrigger.EditKeyPressed)
@@ -130,21 +134,21 @@ class KatalogReiter(QWidget):
         self._tags_aktualisieren()
         liste = self.katalog.suchen(
             text=self.suche.text(),
-            format_=self._filterwert(self.filter_format, "Format: alle"),
-            herkunft=self._filterwert(self.filter_herkunft, "Herkunft: alle"),
-            tag=self._filterwert(self.filter_tag, "Tag: alle"))
+            format_=self._filterwert(self.filter_format),
+            herkunft=self._herkunftswert(),
+            tag=self._filterwert(self.filter_tag))
         self.tabelle.setRowCount(len(liste))
         thema = self.fenster.theme
         for zeile, eintrag in enumerate(liste):
             farbe_flags = None
-            items = [eintrag.name, "", eintrag.format, eintrag.herkunft,
-                     " ".join("#" + t for t in eintrag.tags), eintrag.notiz,
-                     "✗ deaktiviert" if eintrag.deaktiviert else "✓ aktiv"]
+            items = [eintrag.name, "", eintrag.format, t(eintrag.herkunft),
+                     " ".join("#" + tg for tg in eintrag.tags), eintrag.notiz,
+                     t("✗ disabled") if eintrag.deaktiviert else t("✓ active")]
             bild_pfad = self.katalog.bild_pfad(eintrag.schluessel)
             for spalte, text in enumerate(items):
                 zelle = QTableWidgetItem(text)
                 zelle.setData(0x0100, eintrag.schluessel)   # UserRole
-                if spalte == SPALTE_BILD:      # Bild (nicht text-editierbar)
+                if spalte == SPALTE_BILD:      # image (not text-editable)
                     zelle.setFlags(
                         zelle.flags() & ~Qt.ItemFlag.ItemIsEditable)
                     if bild_pfad:
@@ -152,8 +156,8 @@ class KatalogReiter(QWidget):
                     else:
                         zelle.setText("–")
                         zelle.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
-                if spalte == SPALTE_HERKUNFT:  # Herkunfts-Badge einfärben
-                    ist_native = text == "native"
+                if spalte == SPALTE_HERKUNFT:  # color the origin badge
+                    ist_native = eintrag.herkunft == "native"
                     zelle.setBackground(QColor(thema["native_bg" if ist_native
                                                   else "bridged_bg"]))
                     zelle.setForeground(QColor(
@@ -163,15 +167,16 @@ class KatalogReiter(QWidget):
                     zelle.setForeground(QColor(thema["rot"]))
                 self.tabelle.setItem(zeile, spalte, zelle)
         self.zaehler.setText(
-            f"{len(liste)} von {len(self.katalog.eintraege)} Einträgen · "
-            "Herkunft: „native“ = direkt unter Linux lauffähig · "
-            "„gebridgt (Wine)“ = über yabridge eingebunden")
+            t("{n} of {total} entries · origin: \"native\" = runs "
+              "directly under Linux · \"bridged (Wine)\" = embedded "
+              "via yabridge").format(
+                n=len(liste), total=len(self.katalog.eintraege)))
 
     def _tags_aktualisieren(self):
         aktuell = self.filter_tag.currentText()
         self.filter_tag.blockSignals(True)
         self.filter_tag.clear()
-        self.filter_tag.addItem("Tag: alle")
+        self.filter_tag.addItem(t("Tag: all"))
         for tag in self.katalog.alle_tags():
             self.filter_tag.addItem(tag)
         index = self.filter_tag.findText(aktuell)
@@ -179,24 +184,32 @@ class KatalogReiter(QWidget):
         self.filter_tag.blockSignals(False)
 
     @staticmethod
-    def _filterwert(combo: QComboBox, alles: str) -> str:
+    def _filterwert(combo: QComboBox) -> str:
         text = combo.currentText()
-        return "alle" if text == alles else text
+        return "all" if text.split(": ")[-1] == t("all") else text
+
+    def _herkunftswert(self) -> str:
+        """Maps the translated display value back to the data value."""
+        anzeige = self.filter_herkunft.currentText()
+        for wert in self.herkunft_werte:
+            if t(wert) == anzeige:
+                return wert
+        return "all"
 
     def _schluessel(self, zeile: int) -> str | None:
         zelle = self.tabelle.item(zeile, 0)
         return zelle.data(0x0100) if zelle else None
 
     def _zelle_doppelklick(self, zeile: int, spalte: int):
-        """Doppelklick-Sonderfälle: Bild-Spalte öffnet den Auswahl-Dialog."""
+        """Double-click special cases: image column opens the picker dialog."""
         if spalte != SPALTE_BILD:
             return
         schluessel = self._schluessel(zeile)
         if not schluessel:
             return
         datei, _ = QFileDialog.getOpenFileName(
-            self, "Plugin-Bild wählen (72×72, PNG oder JPG)", "",
-            "Bilder (*.png *.jpg *.jpeg)")
+            self, t("Choose plugin image (72x72, PNG or JPG)"), "",
+            t("Images (*.png *.jpg *.jpeg)"))
         if not datei:
             return
         fehler = self.katalog.bild_setzen(schluessel, Path(datei))
@@ -214,14 +227,14 @@ class KatalogReiter(QWidget):
         text = self.tabelle.item(zeile, spalte).text().strip()
         if schluessel not in self.katalog.eintraege:
             return
-        if spalte == SPALTE_NOTIZ:             # Notizen-Spalte
+        if spalte == SPALTE_NOTIZ:             # notes column
             self.katalog.notiz_setzen(schluessel, text)
-        else:                               # Tags-Spalte: kommasepariert
+        else:                               # tags column: comma separated
             tags = [t.strip().lstrip("#") for t in text.split(",") if t.strip()]
             self.katalog.eintraege[schluessel].tags = tags
             self.katalog.speichern()
-            # Zelle kanonisch neu darstellen (mit „#“) und die
-            # Tag-Filterliste (Werkzeugleiste) sofort aktualisieren
+            # re-render the cell canonically (with "#") and the
+            # update the tag filter combo immediately
             self.tabelle.blockSignals(True)
             self.tabelle.item(zeile, spalte).setText(
                 " ".join("#" + t for t in tags))
@@ -236,8 +249,8 @@ class KatalogReiter(QWidget):
         text = (self.tabelle.item(zeile, SPALTE_NOTIZ).text()
                 if self.tabelle.item(zeile, SPALTE_NOTIZ) else "")
         self.katalog.notiz_setzen(schluessel, text)
-        QMessageBox.information(self, "vstCAT+",
-                                "Notiz gespeichert (GUI-eigene Datendatei).")
+        QMessageBox.information(
+            self, "vstCAT+", t("Note saved (GUI-owned data file)."))
 
     def _tag_hinzufuegen(self):
         zeile = self.tabelle.currentRow()
@@ -263,22 +276,23 @@ class KatalogReiter(QWidget):
 
     def _export(self):
         datei, _ = QFileDialog.getSaveFileName(
-            self, "Katalogdaten exportieren", "vstcatplus-katalog.json",
-            "JSON (*.json)")
+            self, t("Export catalog data"), "vstcatplus-katalog.json",
+            t("JSON (*.json)"))
         if datei:
             self.katalog.exportieren(datei)
-            QMessageBox.information(self, "vstCAT+",
-                                    f"Katalogdaten nach {datei} exportiert.")
+            QMessageBox.information(
+                self, "vstCAT+",
+                t("Catalog data exported to {datei}.").format(datei=datei))
 
     def _import(self):
         datei, _ = QFileDialog.getOpenFileName(
-            self, "Katalogdaten importieren", "", "JSON (*.json)")
+            self, t("Import catalog data"), "", t("JSON (*.json)"))
         if datei:
             anzahl = self.katalog.importieren(datei)
             QMessageBox.information(
                 self, "vstCAT+",
-                f"{anzahl} Einträge gelesen; Notizen/Tags zu bekannten "
-                "Plugins übernommen.")
+                t("{anzahl} entries read; notes/tags adopted for "
+                  "known plugins.").format(anzahl=anzahl))
             self.aktualisieren()
 
 
@@ -286,5 +300,5 @@ class QInputDialogHelfer:
     @staticmethod
     def getTag(elter):
         from PyQt6.QtWidgets import QInputDialog
-        return QInputDialog.getText(elter, "vstCAT+",
-                                    "Tag hinzufügen (ohne „#“):")
+        return QInputDialog.getText(
+            elter, "vstCAT+", t('Add tag (without "#"):'))

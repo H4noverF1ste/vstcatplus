@@ -1,5 +1,5 @@
-# Version: 0.7.2.2 (vergeben von Dirk Arnicke, 27.11.2026)
-"""Tests für die Installations-/Update-Prüfung."""
+# Version: 0.8.1 (vergeben von Dirk Arnicke, 28.11.2026)
+"""Tests for the installation/update check."""
 import unittest
 from pathlib import Path
 
@@ -10,8 +10,8 @@ from vstcatplus.core.installer_check import (
 
 
 class LaufzeitTest(unittest.TestCase):
-    """Startprüfung zeigt Python 3 und Qt 6 statt Wine (Festlegung
-    26.11.2026: Windows-/Wine-Seite ist Usersache)."""
+    """Startup check shows Python 3 and Qt 6 instead of Wine (decision
+    2026-11-26: the Windows/Wine side is the user's job)."""
 
     def test_python_version_format(self):
         v = python_version()
@@ -21,8 +21,8 @@ class LaufzeitTest(unittest.TestCase):
             self.assertTrue(t.isdigit())
 
     def test_qt_version_ohne_pyqt6_oder_mit(self):
-        # In der Kern-Testumgebung fehlt PyQt6 meist: None zulässig,
-        # sonst eine "x.y.z"-Versionszeichenkette.
+        # PyQt6 is usually missing in the core test environment: None allowed,
+        # otherwise an "x.y.z" version string.
         v = qt_version()
         if v is not None:
             self.assertRegex(v, r"^\d+\.\d+")
@@ -49,10 +49,10 @@ if __name__ == "__main__":
 
 
 class EntpackeReleaseArchivTest(unittest.TestCase):
-    """Vorfall 24.11.2026: Archiv enthält Ordner 'yabridge/' auf
-    oberster Ebene --> Entpacken direkt nach ~/.local/share/yabridge
+    """Incident 2026-11-24: archive contains folder 'yabridge/' at
+    top level --> extracting directly into ~/.local/share/yabridge
     erzeugte ~/.local/share/yabridge/yabridge (doppelte Verschachtelung).
-    entpacke_release_archiv muss den obersten Ordner strippen."""
+    entpacke_release_archiv must strip the top-level folder."""
 
     def _baue_archiv(self, pfad: Path) -> None:
         import tarfile

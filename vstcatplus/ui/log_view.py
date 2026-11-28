@@ -1,7 +1,7 @@
-# Version: 0.7.2.2 (vergeben von Dirk Arnicke, 27.11.2026)
-"""Log-Reiter: Einfach = Klartext-Meldungen, Fortgeschritten = Zusätzlich
-Roh-Ausgabe mit Zeitstempel, Suche, Level-/Quelle-Filter, Auto-Scroll
-und Export als Textdatei."""
+# Version: 0.8.1 (vergeben von Dirk Arnicke, 28.11.2026)
+"""Log tab: Simple = plain-text messages, Advanced = additionally
+raw output with timestamps, search, level/source filters, auto-scroll
+and export as a text file."""
 from __future__ import annotations
 
 from PyQt6.QtGui import QColor, QFont
@@ -10,6 +10,7 @@ from PyQt6.QtWidgets import (
     QListWidget, QListWidgetItem, QPushButton, QVBoxLayout, QWidget,
 )
 
+from ..core.i18n import t
 from ..core.logbuch import (
     LEVEL_ERR, LEVEL_INFO, LEVEL_OK, LEVEL_WARN, LogBuch,
 )
@@ -25,24 +26,24 @@ class LogReiter(QWidget):
         super().__init__()
         self.fenster = fenster
         self.buch = LogBuch()
-        # Sitzungs-Marker im fortlaufenden Log (27.11.2026):
-        # macht Sitzungsgrenzen beim Rueckblick erkennbar.
-        self.buch.info("Sitzung gestartet (vstCAT+).")
+        # Session marker in the continuous log (2026-11-27):
+        # makes session boundaries visible when looking back.
+        self.buch.info(t("Session started (vstCAT+)."))
         self.buch.abonnieren(self._neue_meldung)
         self._zeilen: list[tuple[str, QListWidgetItem]] = []
         self._aufbauen()
-        # Fortlaufendes Log (Bug-Report Dirk 27.11.2026): Die beim
-        # Start GELADENEN Eintraege muessen einmal in die Liste
-        # gerendert werden – der Abonnent sieht nur NEUE Meldungen,
-        # der Altbestand blieb bisher unsichtbar (Log "leer" nach
-        # Neustart, obwohl die Datei voll war). Chronologisches
-        # Einsortieren oben (insertItem(0)) stellt automatisch die
-        # NEUESTE Meldung an die Spitze.
+        # Continuous log (Dirk's bug report 2026-11-27): the
+        # Entries LOADED at startup must be rendered into the
+        # list once - the subscriber only sees NEW messages,
+        # the loaded stock stayed invisible so far (log "empty"
+        # after restart although the file was full). Chronological
+        # insertion at the top (insertItem(0)) automatically puts
+        # the NEWEST message first.
         for meldung in list(self.buch.eintraege):
             self._neue_meldung(meldung)
         self.modus_setzen(fenster.modus)
-        self.buch.info("Willkommen im vstCAT+. Aktionen im "
-                       "Yabridge-Reiter erscheinen hier im Klartext.")
+        self.buch.info(t("Welcome to vstCAT+. Actions in the "
+                       "Yabridge tab appear here in plain text."))
 
     def _aufbauen(self):
         liegen = QVBoxLayout(self)
@@ -50,17 +51,17 @@ class LogReiter(QWidget):
 
         werkzeug = QHBoxLayout()
         self.suche = QLineEdit()
-        self.suche.setPlaceholderText("Suche im Log …")
+        self.suche.setPlaceholderText(t("Search in log …"))
         self.suche.textChanged.connect(self._filtern)
         self.filter_level = QComboBox()
-        self.filter_level.addItems(["Level: alle", "info", "ok", "warn", "err"])
+        self.filter_level.addItems([t("Level: all"), "info", "ok", "warn", "err"])
         self.filter_level.currentIndexChanged.connect(self._filtern)
         self.filter_quelle = QComboBox()
-        self.filter_quelle.addItems(["Quelle: alle", "gui", "yabridgectl"])
+        self.filter_quelle.addItems([t("Source: all"), "gui", "yabridgectl"])
         self.filter_quelle.currentIndexChanged.connect(self._filtern)
-        self.auto_scroll = QCheckBox("Auto-Scroll")
+        self.auto_scroll = QCheckBox(t("Auto-scroll"))
         self.auto_scroll.setChecked(True)
-        self.knopf_export = QPushButton("Log exportieren…")
+        self.knopf_export = QPushButton(t("Export log…"))
         self.knopf_export.clicked.connect(self._export)
         self.zaehler = QLabel("")
         for w in (self.suche, self.filter_level, self.filter_quelle,
@@ -80,10 +81,10 @@ class LogReiter(QWidget):
         self.liste.setFont(monospace)
         liegen.addWidget(self.liste, stretch=1)
 
-        # Fortgeschritten-Elemente: Filter + Export; Einfach reicht Anzeige
+        # Advanced elements: filters + export; Simple keeps just the view
         self.hinweis = QLabel(
-            "Einfach-Modus: Klartext-Meldungen. Vollständige "
-            "yabridgectl-Ausgabe und Filter im Modus „Fortgeschritten“.")
+            t('Simple mode: plain-text messages. Full yabridgectl '
+              'output and filters in mode "Advanced".'))
         self.hinweis.setProperty("class", "muted")
         liegen.addWidget(self.hinweis)
 
@@ -107,9 +108,9 @@ class LogReiter(QWidget):
                  LEVEL_ERR: thema["rot"]}.get(meldung.level, thema["text_grau"])
         eintrag.setForeground(QColor(farbe))
         self._zeilen.append((meldung, eintrag))
-        # Neueste ZUERST (Dirks Wunsch 27.11.2026): neue Meldung
-        # oben einsortieren – zu aelteren Eintraegen wird nach
-        # unten gescrollt, wenn das Log sich fuellt.
+        # Newest FIRST (Dirk's request 2026-11-27): new message
+        # at the top - scroll down to reach older
+        # entries as the log fills up.
         self.liste.insertItem(0, eintrag)
         if self.auto_scroll.isChecked() and self.auto_scroll.isVisible():
             self.liste.scrollToTop()
@@ -117,10 +118,14 @@ class LogReiter(QWidget):
 
     def _filtern(self):
         suche = self.suche.text() if self.suche.isVisible() else ""
-        level = self.filter_level.currentText().split(": ")[-1] \
-            if self.filter_level.isVisible() else "alle"
-        quelle = self.filter_quelle.currentText().split(": ")[-1] \
-            if self.filter_quelle.isVisible() else "alle"
+        level = (self.filter_level.currentText().split(": ")[-1]
+                 if self.filter_level.isVisible() else "all")
+        if level == t("all"):
+            level = "all"
+        quelle = (self.filter_quelle.currentText().split(": ")[-1]
+                  if self.filter_quelle.isVisible() else "all")
+        if quelle == t("all"):
+            quelle = "all"
         if self.suche.isVisible() and not suche.strip():
             suche = ""
         treffer_ids = {id(m) for m in self.buch.gefiltert(suche, level, quelle)}
@@ -130,12 +135,13 @@ class LogReiter(QWidget):
 
     def _zaehler_aktualisieren(self):
         sichtbar = sum(1 for _, e in self._zeilen if not e.isHidden())
-        self.zaehler.setText(f"{sichtbar} Zeilen")
+        self.zaehler.setText(f"{sichtbar} {t('lines')}")
 
     def _export(self):
         datei, _ = QFileDialog.getSaveFileName(
-            self, "Log exportieren", "vstcatplus-log.txt",
-            "Textdatei (*.txt)")
+            self, t("Export log"), "vstcatplus-log.txt",
+            t("Text file (*.txt)"))
         if datei:
             anzahl = self.buch.exportieren(datei)
-            self.buch.info(f"{anzahl} Log-Zeilen nach {datei} exportiert.")
+            self.buch.info(t("{anzahl} log lines exported to {datei}.")
+                          .format(anzahl=anzahl, datei=datei))

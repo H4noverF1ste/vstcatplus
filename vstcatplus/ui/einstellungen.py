@@ -1,8 +1,8 @@
-# Version: 0.7.2.2 (vergeben von Dirk Arnicke, 27.11.2026)
-"""Einstellungs-Reiter: Einfach = Darstellung, Katalogdaten, Status-
-Übersicht; Fortgeschritten = zusätzlich Verhalten, Installation/Prüfung,
-Systemgrenzen-Hinweis. Kein Wine-/Installer-Bezug (Festlegung 25.11.2026:
-Die Installation der Windows-Plugins bleibt Usersache)."""
+# Version: 0.8.1 (vergeben von Dirk Arnicke, 28.11.2026)
+"""Settings tab: Simple = appearance, catalog data, status overview;
+Advanced additionally behavior, installation/checks, system boundary note.
+No Wine/installer involvement (decision 2026-11-25: installing Windows
+plugins remains the user's job)."""
 from __future__ import annotations
 
 from pathlib import Path
@@ -13,6 +13,7 @@ from PyQt6.QtWidgets import (
     QVBoxLayout, QWidget,
 )
 
+from ..core.i18n import t
 from ..core.installer_check import pruefen
 from ..core.settings import MODI, THEMEN
 from ..core.yabridge import quelle_warnungen
@@ -35,37 +36,52 @@ class EinstellungsReiter(QWidget):
         liegen = QVBoxLayout(innen)
         liegen.setContentsMargins(8, 8, 8, 8)
 
-        # Ansicht: Darstellung (beide Modi)
-        karte_ansicht = QGroupBox("Darstellung")
+        # view: appearance (both modes)
+        karte_ansicht = QGroupBox(t("Appearance"))
         a = QHBoxLayout(karte_ansicht)
-        a.addWidget(QLabel("Motto:"))
+        a.addWidget(QLabel(t("Theme:")))
         self.combo_theme = QComboBox()
-        self.combo_theme.addItems(list(THEMEN))
-        self.combo_theme.setCurrentText(self.fenster.einstellungen.aussehen)
+        self.combo_theme.addItems([t(x) for x in THEMEN])
+        self.combo_theme.setCurrentText(
+            t(self.fenster.einstellungen.aussehen))
         self.combo_theme.currentTextChanged.connect(self._theme_geaendert)
         a.addWidget(self.combo_theme)
-        a.addWidget(QLabel("Standardmodus beim Start:"))
+        a.addWidget(QLabel(t("Default mode at startup:")))
         self.combo_modus = QComboBox()
-        self.combo_modus.addItems(list(MODI))
-        self.combo_modus.setCurrentText(
-            self.fenster.einstellungen.standard_modus)
-        self.combo_modus.currentTextChanged.connect(self._modus_geaendert)
+        self.combo_modus.addItems([t(m) for m in MODI])
+        idx = (MODI.index(self.fenster.einstellungen.standard_modus)
+               if self.fenster.einstellungen.standard_modus in MODI else 0)
+        self.combo_modus.setCurrentIndex(idx)
+        self.combo_modus.currentIndexChanged.connect(self._modus_geaendert)
         a.addWidget(self.combo_modus)
+        # Language choice (0.8.0): takes effect at the next start.
+        a.addWidget(QLabel(t("Language:")))
+        self.combo_sprache = QComboBox()
+        self._sprach_werte = ("system", "de", "en", "fr", "es")
+        # Native names on purpose: every language calls itself by its
+        # own name, independent of the active GUI language.
+        self.combo_sprache.addItems(
+            [t("System"), "Deutsch", "English", "Français", "Español"])
+        wahl = self.fenster.einstellungen.sprache
+        self.combo_sprache.setCurrentIndex(
+            self._sprach_werte.index(wahl) if wahl in self._sprach_werte else 0)
+        self.combo_sprache.currentIndexChanged.connect(self._sprache_geaendert)
+        a.addWidget(self.combo_sprache)
         a.addStretch(1)
         liegen.addWidget(karte_ansicht)
 
-        # Ansicht: Katalogdaten (beide Modi)
-        karte_katalog = QGroupBox("Katalogdaten (Notizen & Tags)")
+        # view: catalog data (both modes)
+        karte_katalog = QGroupBox(t("Catalog data (notes & tags)"))
         k = QVBoxLayout(karte_katalog)
         self.label_datadatei = QLabel(
-            "Katalog-Datendatei: "
+            t("Catalog data file: ")
             + (self.fenster.einstellungen.katalog_datadatei
                or str(Path.home() / ".local" / "share" / "vstcatplus"
                       / "katalog.json")))
         k.addWidget(self.label_datadatei)
-        knopf_export = QPushButton("Jetzt exportieren…")
+        knopf_export = QPushButton(t("Export now…"))
         knopf_export.clicked.connect(self._katalog_export)
-        knopf_import = QPushButton("Aus Datei importieren…")
+        knopf_import = QPushButton(t("Import from file…"))
         knopf_import.clicked.connect(self._katalog_import)
         z_zeile = QHBoxLayout()
         z_zeile.addWidget(knopf_export)
@@ -73,17 +89,17 @@ class EinstellungsReiter(QWidget):
         z_zeile.addStretch(1)
         k.addLayout(z_zeile)
         k.addWidget(QLabel(
-            "Zusätzliche Suchpfade für den Katalog (z. B. eigene "
-            "Plugin-Sammlungen). Werden sofort mit durchsucht; "
-            "Formats-Erkennung je Fund (.lv2-Ordner → LV2, .vst3 → VST3, "
-            ".so → VST2, .clap → CLAP)."))
+            t("Additional search paths for the catalog (e.g. your own "
+              "plugin collections). Searched immediately; format detection "
+              "per find (.lv2 folder → LV2, .vst3 → VST3, .so → VST2, "
+              ".clap → CLAP).")))
         self.liste_zusatzpfade = QListWidget()
         self._zusatzpfade_anzeigen()
         k.addWidget(self.liste_zusatzpfade)
         z_knoepfe = QHBoxLayout()
-        knopf_pfad_plus = QPushButton("Pfad hinzufügen…")
+        knopf_pfad_plus = QPushButton(t("Add path…"))
         knopf_pfad_plus.clicked.connect(self._zusatzpfad_hinzufuegen)
-        knopf_pfad_minus = QPushButton("Auswahl entfernen")
+        knopf_pfad_minus = QPushButton(t("Remove selection"))
         knopf_pfad_minus.clicked.connect(self._zusatzpfad_entfernen)
         z_knoepfe.addWidget(knopf_pfad_plus)
         z_knoepfe.addWidget(knopf_pfad_minus)
@@ -91,38 +107,38 @@ class EinstellungsReiter(QWidget):
         k.addLayout(z_knoepfe)
         liegen.addWidget(karte_katalog)
 
-        # Ansicht: Installations-Check (beide Modi, Zusammenfassung)
-        karte_check = QGroupBox("Installations-Prüfung (läuft beim Start)")
+        # view: installation check (both modes, summary)
+        karte_check = QGroupBox(t("Installation check (runs at startup)"))
         c = QVBoxLayout(karte_check)
         c.addWidget(QLabel(
-            " Diese Prüfung läuft automatisch bei jedem Programmstart "
-            "– hier nur die Zusammenfassung des letzten Laufs."))
-        self.label_check = QLabel("noch nicht geprüft")
+            t("This check runs automatically at every program start "
+              "- here is just the summary of the last run.")))
+        self.label_check = QLabel(t("not checked yet"))
         self.label_check.setWordWrap(True)
         c.addWidget(self.label_check)
         self.knopf_aktualisieren = QPushButton(
-            "Jetzt aktualisieren? – yabridge von GitHub laden…")
+            t("Update now? - download yabridge from GitHub…"))
         self.knopf_aktualisieren.clicked.connect(self._jetzt_aktualisieren)
         self.knopf_aktualisieren.setVisible(False)
         c.addWidget(self.knopf_aktualisieren)
         liegen.addWidget(karte_check)
         self._check_text_setzen()
 
-        # Fortgeschritten: Verhalten
-        self.karte_verhalten = QGroupBox("Verhalten")
+        # Advanced: behavior
+        self.karte_verhalten = QGroupBox(t("Behavior"))
         v = QVBoxLayout(self.karte_verhalten)
         self.check_nachfragen = QCheckBox(
-            "Nachfragen vor jedem yabridgectl-Lauf (nur Fortgeschritten-Modus)")
+            t("Confirm before every yabridgectl run (Advanced mode only)"))
         self.check_nachfragen.setChecked(
             self.fenster.einstellungen.nachfragen_vor_lauf)
         self.check_nachfragen.toggled.connect(
             lambda an: self._speichern("nachfragen_vor_lauf", an))
         v.addWidget(QLabel(
-            "Im Einfach-Modus wird nie nachgefragt (bewusst, 25.11.2026). "
-            "Sicherheits-Rückfragen (riskante Quelle, Quell-Abmeldung, "
-            "Blacklist) fragen in beiden Modi."))
+            t("In Simple mode nothing is ever confirmed (deliberate, "
+              "2026-11-25). Safety prompts (risky source, source "
+              "unregistration, blacklist) ask in both modes.")))
         self.check_update = QCheckBox(
-            "Update-Hinweis anzeigen (nur bei bestehender Internetverbindung)")
+            t("Show update notice (only with an internet connection)"))
         self.check_update.setChecked(
             self.fenster.einstellungen.update_hinweis)
         self.check_update.toggled.connect(
@@ -131,29 +147,32 @@ class EinstellungsReiter(QWidget):
         v.addWidget(self.check_update)
         liegen.addWidget(self.karte_verhalten)
 
-        # Fortgeschritten: Installation & Prüfung
-        self.karte_installation = QGroupBox("Installation & Prüfung")
+        # Advanced: installation & checks
+        self.karte_installation = QGroupBox(t("Installation & checks"))
         i = QVBoxLayout(self.karte_installation)
         self.edit_pfad = QLabel(
-            "yabridgectl-Pfad: "
-            + (self.fenster.einstellungen.yabridgectl_pfad or "(automatisch)"))
+            t("yabridgectl path: ")
+            + (self.fenster.einstellungen.yabridgectl_pfad
+               or t("(automatic)")))
         self.edit_pfad.setWordWrap(True)
         i.addWidget(self.edit_pfad)
         knopf_ordner = QPushButton(
-            "Ordner für yabridgectl wählen… (bei PATH-unsichtbarer Installation)")
+            t("Choose folder for yabridgectl… "
+              "(for installations invisible in PATH)"))
         knopf_ordner.clicked.connect(self._yabridgectl_ordner)
         i.addWidget(knopf_ordner)
         i.addWidget(QLabel(
-            "Hinweis: Systemverzeichnisse (/usr, /usr/local, /opt) sind "
-            "möglich, aber ~/.local/share/yabridge ist empfehlenswerter "
-            "(Updates ohne Root, keine Konflikte mit der Paketverwaltung)."))
+            t("Note: system directories (/usr, /usr/local, /opt) are "
+              "possible, but ~/.local/share/yabridge is preferable "
+              "(updates without root, no conflicts with the package "
+              "manager).")))
         liegen.addWidget(self.karte_installation)
 
-        # Fortgeschritten: Grenzen
+        # Advanced: boundaries
         self.label_grenze = QLabel(
-            "Systemgrenze: nur yabridgectl-Aufrufe, yabridge-eigene Dateien "
-            "und die GUI-eigene Katalog-Datendatei – nichts außerhalb des "
-            "Benutzerkontos.")
+            t("System boundary: only yabridgectl calls, yabridge's own "
+              "files and the GUI-owned catalog data file - nothing "
+              "outside the user account."))
         self.label_grenze.setWordWrap(True)
         self.label_grenze.setProperty("class", "muted")
         liegen.addWidget(self.label_grenze)
@@ -175,53 +194,62 @@ class EinstellungsReiter(QWidget):
 
     def _theme_geaendert(self, text):
         self._speichern("aussehen", text)
-        self._neu_starten_hinweis("Theme", "im nächsten Programmstart wirksam "
-                                  "– oder jetzt neu starten.")
+        self._neu_starten_hinweis(
+            t("Theme"),
+            t("takes effect at the next program start - or restart now."))
 
-    def _modus_geaendert(self, text):
-        self._speichern("standard_modus", text)
+    def _modus_geaendert(self, index: int):
+        self._speichern("standard_modus", MODI[index])
+
+    def _sprache_geaendert(self, index: int):
+        self._speichern("sprache", self._sprach_werte[index])
+        self._neu_starten_hinweis(
+            t("Language: ") + self.combo_sprache.currentText(),
+            t("takes effect at the next program start - or restart now."))
 
     def _neu_starten_hinweis(self, was: str, zusatz: str = ""):
-        QMessageBox.information(self, "vstCAT+",
-                                f"{was} gespeichert. {zusatz}")
+        QMessageBox.information(
+            self, "vstCAT+",
+            t("{was} saved. {zusatz}").format(was=was, zusatz=zusatz))
 
     def _check_text_setzen(self):
         p = self.fenster.pruefung
         if not p:
-            self.label_check.setText("Prüfung lief noch nicht.")
+            self.label_check.setText(t("Check has not run yet."))
             return
         zeilen = [
-            f"yabridge {p.version or '?'} – {'gefunden' if p.gefunden else 'NICHT gefunden'}"
+            f"yabridge {p.version or '?'} – "
+            f"{t('found') if p.gefunden else t('NOT found')}"
             + (f" ({p.pfad})" if p.pfad else ""),
-            f"Python 3 {p.python_version or 'unbekannt'}",
-            f"Qt 6 {p.qt_version or 'nicht feststellbar (PyQt6 fehlt?)'}",
+            f"Python 3 {p.python_version or t('unknown')}",
+            f"Qt 6 {p.qt_version or t('not detectable (PyQt6 missing?)')}",
         ]
         if p.offline:
-            zeilen.append("Online-Update-Prüfung nicht möglich (offline).")
+            zeilen.append(t("Online update check not possible (offline)."))
         elif p.update_verfuegbar:
-            zeilen.append(f"Update verfügbar: {p.aktuellste_version}")
+            zeilen.append(f"{t('Update available:')} {p.aktuellste_version}")
         self.label_check.setText("\n".join(zeilen))
-        # Button nur zeigen, wenn tatsächlich ein Update vorliegt
+        # only show button if there really is an update
         self.knopf_aktualisieren.setVisible(bool(p.update_verfuegbar))
 
     def _jetzt_aktualisieren(self):
-        """Update-Knopf: nutzt EXAKT den etablierten Installations-Ablauf
-        (GitHub-Release, .tar.gz, Bestätigung vor jedem Download,
-        Entpacken mit obersten-Ordner-Strippen nach
-        ~/.local/share/yabridge – ohne Root). Nur bedingt sichtbar,
-        wenn die Startprüfung ein Update gemeldet hat."""
+        """Update button: uses EXACTLY the established install flow
+        (GitHub release, .tar.gz, confirmation before every download,
+        extraction with top-level-folder stripping into
+        ~/.local/share/yabridge - no root). Only conditionally visible,
+        if the startup check reported an update."""
         from ..main import installiere_von_github
         from .dialoge import frage
         p = self.fenster.pruefung
         if not p or not p.update_verfuegbar:
             return
-        if not frage(self, "vstCAT+ – Update",
-                     f"yabridge {p.aktuellste_version} herunterladen und "
-                     "installieren?\n\n"
-                     "Der Ablauf ist derselbe wie bei der Erst-Installation: "
-                     "Download ausschließlich aus dem offiziellen GitHub-"
-                     "Release (niemals über yabridge.org), Entpacken nach "
-                     "~/.local/share/yabridge.",
+        if not frage(self, "vstCAT+ – " + t("Update"),
+                     t("Download and install yabridge {version}?\n\n")
+                       .format(version=p.aktuellste_version)
+                     + t("The flow is the same as the first installation: "
+                         "download only from the official GitHub release "
+                         "(never from yabridge.org), extraction into "
+                         "~/.local/share/yabridge."),
                      standard_nein=True):
             return
         erfolg = installiere_von_github(self, self.fenster.einstellungen)
@@ -235,11 +263,11 @@ class EinstellungsReiter(QWidget):
 
     def _yabridgectl_ordner(self):
         datei, _ = QFileDialog.getOpenFileName(
-            self, "yabridgectl-Binary wählen", str(Path.home()),
-            "yabridgectl (yabridgectl)")
+            self, t("Choose yabridgectl binary"), str(Path.home()),
+            t("yabridgectl (yabridgectl)"))
         if datei:
             self._speichern("yabridgectl_pfad", datei)
-            self.edit_pfad.setText(f"yabridgectl-Binary: {datei}")
+            self.edit_pfad.setText(f"{t('yabridgectl binary:')} {datei}")
             ergebnis = pruefen(datei,
                                self.fenster.einstellungen.update_hinweis)
             self.fenster.pruefung = ergebnis
@@ -249,19 +277,19 @@ class EinstellungsReiter(QWidget):
 
     def _katalog_export(self):
         datei, _ = QFileDialog.getSaveFileName(
-            self, "Katalogdaten exportieren",
-            "vstcatplus-katalog.json", "JSON (*.json)")
+            self, t("Export catalog data"),
+            "vstcatplus-katalog.json", t("JSON (*.json)"))
         if datei:
             self.fenster.katalog_reiter.katalog.exportieren(datei)
 
     def _katalog_import(self):
         datei, _ = QFileDialog.getOpenFileName(
-            self, "Katalogdaten importieren", "", "JSON (*.json)")
+            self, t("Import catalog data"), "", t("JSON (*.json)"))
         if datei:
             self.fenster.katalog_reiter.katalog.importieren(datei)
             self.fenster.katalog_reiter.aktualisieren()
 
-    # -- Katalog-Zusatzpfade -------------------------------------------
+    # -- catalog extra paths ------------------------------------------
     def _zusatzpfade_anzeigen(self):
         self.liste_zusatzpfade.clear()
         for pfad in self.fenster.einstellungen.katalog_zusatzpfade:
@@ -270,23 +298,23 @@ class EinstellungsReiter(QWidget):
 
     def _zusatzpfad_hinzufuegen(self):
         ordner = QFileDialog.getExistingDirectory(
-            self, "Zusatzpfad für den Katalog wählen", str(Path.home()))
+            self, t("Choose extra path for the catalog"), str(Path.home()))
         if not ordner:
             return
         pfad = str(Path(ordner))
         pfade = list(self.fenster.einstellungen.katalog_zusatzpfade)
         if pfad in pfade:
             QMessageBox.information(self, "vstCAT+",
-                                   "Dieser Pfad ist bereits eingetragen.")
+                                   t("This path is already registered."))
             return
-        # Sicherheits-Prüfung wie bei Quellen (Rekurs-/Home-Schutz):
-        # riskante Lagen nur nach ausdrücklicher Bestätigung.
+        # Safety check like sources (recursion/home protection):
+        # risky locations only after explicit confirmation.
         warnungen = quelle_warnungen(Path(pfad))
         if warnungen:
-            text = ("⚠ WARNUNG – dieser Zusatzpfad ist riskant:\n\n"
+            text = (t("⚠ WARNING - this extra path is risky:\n\n")
                     + "\n\n".join("- " + w for w in warnungen)
-                    + "\n\nDer Katalog durchsucht ihn nur lesend. "
-                    "Trotzdem hinzufügen?")
+                    + t("\n\nThe catalog searches it read-only. "
+                        "Add anyway?"))
             if not frage(self, "vstCAT+", text, standard_nein=True):
                 return
         pfade.append(pfad)
@@ -305,5 +333,5 @@ class EinstellungsReiter(QWidget):
         self.fenster.einstellungen.katalog_zusatzpfade = pfade
         self.fenster.einstellungen.speichern()
         self._zusatzpfade_anzeigen()
-        # Sofortige Wirksamkeit: Katalog gleich neu einlesen
+        # immediate effect: reload the catalog right away
         self.fenster.katalog_reiter.aktualisieren()

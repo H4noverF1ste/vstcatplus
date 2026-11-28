@@ -1,14 +1,14 @@
-# Version: 0.7.2.2 (vergeben von Dirk Arnicke, 27.11.2026)
-"""Themes: Hell/Dark wie in den UI-Skizzen, Akzent je Modus.
+# Version: 0.8.1 (vergeben von Dirk Arnicke, 28.11.2026)
+"""Themes: light/dark as in the UI sketches, accent per mode.
 
 Farbcodierung (Arbeitsdokument, Entscheidung 5): Modus „Einfach“ =
-grüner Akzent, „Fortgeschritten“ = blauer Akzent, in beiden Themes;
-Rot bleibt reserviert für Blacklist/Warnungen. Badges: „native“ =
-grün-grau, „gebridgt (Wine)“ = bernstein. Nur QSS-Standard (PyQt6 6.2+).
+green accent, "Advanced" = blue accent, in both themes;
+Red stays reserved for blacklist/warnings. Badges: "native" =
+green-gray, "bridged (Wine)" = amber. QSS standard only (PyQt6 6.2+).
 """
 from __future__ import annotations
 
-# Akzente je Modus
+# accents per mode
 AKZENT_EINFACH_HELL = "#4a8c3f"
 AKZENT_EINFACH_DUNKEL = "#3f8f46"
 AKZENT_FORT_HELL = "#1a4d80"
@@ -46,19 +46,19 @@ VERFUEGBARE_THEMES = {"hell": HELL, "dunkel": DUNKEL}
 
 
 def akzent(theme: dict, modus: str) -> str:
-    """Akzentfarbe für den aktiven Modus (Grün bzw. Blau)."""
+    """Accent color for the active mode (green or blue)."""
     return (AKZENT_EINFACH_HELL if theme is HELL else AKZENT_EINFACH_DUNKEL) \
         if modus == "einfach" else \
         (AKZENT_FORT_HELL if theme is HELL else AKZENT_FORT_DUNKEL)
 
 
 def akzent_text(theme: dict, modus: str) -> str:
-    """Textfarbe, die zum Akzent passt (Auswahl/Markierungen)."""
+    """Text color matching the accent (selection/highlights)."""
     return theme["gruen_text"] if modus == "einfach" else theme["blau_text"]
 
 
 def qss(theme: dict, modus: str) -> str:
-    """Zentrales Stylesheet: Flask + Modus-Akzent in einem Durchgang."""
+    """Central stylesheet: base + mode accent in one pass."""
     a = akzent(theme, modus)
     at = akzent_text(theme, modus)
     sel_bg = theme["selection_gruen_bg"] if modus == "einfach" else theme["selection_blau_bg"]
@@ -109,7 +109,7 @@ def qss(theme: dict, modus: str) -> str:
 
 
 def ist_dunkel_system(app) -> bool:
-    """Theme „wie im System“: erkannt über die Farbrolle Window (Text heller als Fläche)."""
+    """Theme "as in the system": detected via the Window color role (text lighter than surface)."""
     from PyQt6.QtGui import QPalette
     palette = app.palette()
     flaeche = palette.color(QPalette.ColorRole.Window)

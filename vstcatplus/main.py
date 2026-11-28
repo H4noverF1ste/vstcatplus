@@ -1,7 +1,8 @@
-# Version: 0.7.2.2 (vergeben von Dirk Arnicke, 27.11.2026)
-"""Programmstart: Pre-Checks (Huhn-Ei für PyQt6 übernimmt preflight.sh),
-Installationsprüfung mit Update-Hinweis, Fehl-Ablauf gemäß Arbeitsdokument
-(erst fragen → Ordnerwahl → Installationsangebot mit Bestätigung).
+# Version: 0.8.1 (vergeben von Dirk Arnicke, 28.11.2026)
+"""Program start: pre-checks (the PyQt6 chicken-and-egg problem is
+handled by preflight.sh), installation check with update notice,
+failure flow per the working document (ask first, then folder pick,
+then install offer with confirmation).
 """
 from __future__ import annotations
 
@@ -12,12 +13,13 @@ import tempfile
 import urllib.request
 from pathlib import Path
 
+from .core.i18n import initialisieren, sprache_aufloesen, t
 from .core.installer_check import (
     RELEASES_URL, ist_systemverzeichnis, pruefen, aur_hinweis,
 )
 from .core.settings import Einstellungen
 
-REPO = "robbert-vdh/yabridge"   # einziges offizielles Verweisziel
+REPO = "robbert-vdh/yabridge"   # the only official reference target
 
 
 def PyQt6_verfuegbar() -> bool:
@@ -29,7 +31,7 @@ def PyQt6_verfuegbar() -> bool:
 
 
 def distro_hinweis() -> str:
-    """Kleine Kurzanleitung je Distro (liest /etc/os-release)."""
+    """Short quick-install guide per distro (reads /etc/os-release)."""
     try:
         release = dict(
             zeile.rstrip("\n").split("=", 1)
@@ -39,38 +41,40 @@ def distro_hinweis() -> str:
     distro_id = release.get("ID", "").strip('"').lower()
     familia = release.get("ID_LIKE", "").strip('"').lower()
     if distro_id in ("arch",) or "arch" in familia:
-        return ("Fehlt PyQt6? Auf Arch: sudo pacman -S python python-pyqt6\n"
-                "Für yabridge: AUR-Pakete yabridge-bin / yabridge-git.")
+        return t("PyQt6 missing? On Arch: sudo pacman -S python "
+                 "python-pyqt6\nFor yabridge: AUR packages yabridge-bin / "
+                 "yabridge-git.")
     if distro_id in ("fedora",):
-        return "Fehlt PyQt6? Auf Fedora: sudo dnf install python3 python3-qt6"
+        return t("PyQt6 missing? On Fedora: sudo dnf install python3 "
+                 "python3-qt6")
     if distro_id in ("debian", "ubuntu") or "debian" in familia:
-        return ("Fehlt PyQt6? Auf Debian/Ubuntu:\n"
-                "  sudo apt install python3 python3-pyqt6\n"
-                "  (alternativ: python3-pip && pip install --user PyQt6)")
-    return ("Fehlt PyQt6? Allgemeiner Weg über pip:\n"
+        return t("PyQt6 missing? On Debian/Ubuntu:\n"
+                 "  sudo apt install python3 python3-pyqt6\n"
+                 "  (alternative: python3-pip && pip install --user PyQt6)")
+    return t("PyQt6 missing? General way via pip:\n"
             "  python3 -m pip install --user PyQt6")
 
 
 def gib_pfad_vom_dialog(eltern):
     from PyQt6.QtWidgets import QFileDialog
     datei, _ = QFileDialog.getOpenFileName(
-        eltern, "yabridgectl-Binary wählen",
+        eltern, t("Choose yabridgectl binary"),
         str(Path.home() / ".local" / "share" / "yabridge"),
-        "yabridgectl (yabridgectl)")
+        t("yabridgectl (yabridgectl)"))
     return datei or None
 
 
 def frage(eltern, titel: str, text: str,
           standard_nein: bool = True) -> bool:
-    """Ja/Nein-Abfrage – durchgehend deutsch beschriftet."""
+    """Yes/No query via the shared dialog module."""
     from .ui.dialoge import frage as _frage
     return _frage(eltern, titel, text, standard_nein)
 
 
 def installiere_von_github(eltern, einstellungen) -> bool:
-    """Universal-Download-Pfad: Release-Archiv nach
-    ~/.local/share/yabridge (rein benutzer-lokal, ohne Root).
-    Vor jedem Download: explizite Bestätigung inkl. Abbrechen-Option."""
+    """Universal download path: release archive into
+    ~/.local/share/yabridge (purely user-local, no root).
+    Before every download: explicit confirmation incl. cancel option."""
     from PyQt6.QtWidgets import QMessageBox
     try:
         with urllib.request.urlopen(RELEASES_URL, timeout=5) as antwort:
@@ -80,14 +84,14 @@ def installiere_von_github(eltern, einstellungen) -> bool:
         from .ui.dialoge import melde_warnung
         melde_warnung(
             eltern, "vstCAT+",
-            "Kein Netzwerkzugriff auf die GitHub-Releases möglich.\n"
-            "Download und Installation sind offline nicht möglich.\n\n"
-            "Bitte yabridge selbst installieren (nur über GitHub-Releases, "
-            "niemals über yabridge.org).")
+            t("No network access to the GitHub releases.\n"
+              "Download and installation are not possible offline.\n\n"
+              "Please install yabridge yourself (only via GitHub releases, "
+              "never via yabridge.org)."))
         return False
     version = release.get("tag_name", "").lstrip("v")
-    # yabridge-Release-Archive heißen yabridge-<ver>.tar.gz (aktuell);
-    # .tar.xz bleibt als Fallback akzeptiert.
+    # yabridge release archives are named yabridge-<ver>.tar.gz (current);
+    # .tar.xz stays accepted as fallback.
     assets = release.get("assets", [])
     archiv = next((a for a in assets if a["name"].endswith(".tar.gz")), None)
     if archiv is None:
@@ -97,19 +101,21 @@ def installiere_von_github(eltern, einstellungen) -> bool:
         from .ui.dialoge import melde_warnung
         melde_warnung(
             eltern, "vstCAT+",
-            f"Für yabridge {version or '?'} wurde kein Release-Archiv "
-            "(.tar.gz) auf GitHub gefunden.\n"
-            "Bitte yabridge manuell aus den offiziellen GitHub-Releases "
-            "installieren (niemals über yabridge.org).")
+            t("No release archive (.tar.gz) for yabridge {version} was "
+              "found on GitHub.\nPlease install yabridge manually from "
+              "the official GitHub releases (never via yabridge.org).")
+              .format(version=version or '?'))
         return False
     archiv_url = archiv["browser_download_url"]
     confirm = frage(
-        eltern, "yabridge installieren?",
-        f"yabridge {version or '?'} von GitHub herunterladen und nach\n"
-        "~/.local/share/yabridge entpacken?\n\n"
-        f"Datei: {archiv['name']}\n\n"
-        "Das bleibt vollständig im Benutzerkonto (kein Root, keine "
-        "Paketverwaltung).\nAbbrechen, falls du lieber selbst installierst.")
+        eltern, t("Install yabridge?"),
+        t("Download yabridge {version} from GitHub and extract it "
+          "into\n~/.local/share/yabridge?\n\n").format(
+              version=version or '?')
+        + f"{t('File:')} {archiv['name']}\n\n"
+        + t("This stays entirely inside the user account (no root, no "
+            "package manager).\nCancel if you prefer to install "
+            "yourself."))
     if not confirm:
         return False
     ziel = Path.home() / ".local" / "share" / "yabridge"
@@ -118,14 +124,16 @@ def installiere_von_github(eltern, einstellungen) -> bool:
             archiv_datei = Path(tmp) / "yabridge-release.tar"
             with urllib.request.urlopen(archiv_url, timeout=60) as quelle:
                 archiv_datei.write_bytes(quelle.read())
-            # Entpacken strippt den obersten Archiv-Ordner, damit NICHT
-            # ~/.local/share/yabridge/yabridge entsteht (Vorfall 24.11.2026).
+            # Extraction strips the top-level archive folder so NOT
+            # ~/.local/share/yabridge/yabridge is created (incident
+            # 2026-11-24).
             from .core.installer_check import entpacke_release_archiv
             entpacke_release_archiv(archiv_datei, ziel)
     except (OSError, tarfile.TarError) as fehler:
         from .ui.dialoge import melde_warnung
-        melde_warnung(eltern, "vstCAT+",
-                      f"Download/Entpacken fehlgeschlagen: {fehler}")
+        melde_warnung(
+            eltern, "vstCAT+",
+            t("Download/extraction failed: {fehler}").format(fehler=fehler))
         return False
     einstellungen.yabridgectl_pfad = str(ziel / "yabridgectl")
     einstellungen.speichern()
@@ -133,9 +141,14 @@ def installiere_von_github(eltern, einstellungen) -> bool:
 
 
 def start(fenster_klasse=None):
-    """Startet die Anwendung; fenster_klasse ist nur für Tests ersetzbar."""
+    """Starts the application; fenster_klasse is replaceable for tests only."""
+    einstellungen = Einstellungen.laden()
+    # Language BEFORE any visible text (setting: system/de/en,
+    # fallback English; effective after a restart by design).
+    initialisieren(sprache_aufloesen(einstellungen.sprache))
+
     if not PyQt6_verfuegbar():
-        print("PyQt6 fehlt. " + distro_hinweis(), file=sys.stderr)
+        print(t("PyQt6 missing. ") + distro_hinweis(), file=sys.stderr)
         sys.exit(2)
 
     from PyQt6.QtWidgets import QApplication
@@ -143,9 +156,9 @@ def start(fenster_klasse=None):
 
     app = QApplication(sys.argv)
 
-    # Start-Splash (Dirks Wunsch 27.11.2026): pures Logo auf
-    # transparentem Grund, fruehestens 2 Sekunden – das GUI startet
-    # danach (Was länger dauert, verlängert die Zeit, nie kürzer).
+    # Startup splash (Dirk's request 2026-11-27): pure logo on
+    # transparent ground, at least 2 seconds - the GUI starts
+    # afterwards (slower startup extends the time, never shortens it).
     splash = None
     start_zeit = None
     try:
@@ -159,45 +172,43 @@ def start(fenster_klasse=None):
                 Qt.AspectRatioMode.KeepAspectRatio,
                 Qt.TransformationMode.SmoothTransformation)
             splash = QSplashScreen(logo)
-            # WA_TranslucentBackground lässt den Transparent-Anteil
-            # des PNG durchscheinen: nur das Logo, keine Fläche.
+            # WA_TranslucentBackground lets the PNG's alpha channel
+            # show through: only the logo, no background panel.
             splash.setAttribute(
                 Qt.WidgetAttribute.WA_TranslucentBackground)
             splash.show()
             # Multimonitor-Fix (Dirks 3-Monitor-Setup 27.11.2026):
-            # QSplashScreen oeffnet ohne Fensterbezug auf dem
-            # hardwaretechnischen Monitor 1. Explizit auf den
-            # PRIMAERmonitor zentrieren, wo auch das Programm
-            # aufgeht (availableGeometry respektiert Taskleisten).
+            # QSplashScreen opens without window context on
+            # hardware monitor 1. Center explicitly on the
+            # PRIMARY monitor, where the program opens too
+            # (availableGeometry respects the taskbar).
             geoms = app.primaryScreen().availableGeometry()
             splash.move(geoms.center() - splash.rect().center())
             app.processEvents()
             start_zeit = QElapsedTimer()
             start_zeit.start()
     except Exception:
-        splash = None          # ohne Splash startet das Programm trotzdem
+        splash = None          # without a splash the program still starts
 
-    einstellungen = Einstellungen.laden()
-
-    # Log-Groessen-Pruefung VOR dem Fensterbau (Dirks Vorgabe
-    # 27.11.2026): Ueberschreitet das fortlaufende Log 1,5 MB,
-    # wird es mit Zeitstempel gesichert und geleert. Muss VOR dem
-    # Hauptfenster laufen, weil der Log-Reiter die Datei laedt.
+    # Log size check BEFORE building the window (Dirk's rule
+    # 2026-11-27): if the continuous log exceeds 1.5 MB,
+    # it is backed up with timestamp and emptied. Must run BEFORE
+    # the main window because the log tab loads the file.
     from .core.logbuch import LogBuch
     log_sicherung = LogBuch.start_pruefung()
 
-    # Vorab-Prüfung (ohne Fenster, damit die Meldungen gezielt kommen)
+    # Pre-check (no window yet, so messages come in a defined order)
     ergebnis = pruefen(einstellungen.yabridgectl_pfad,
                        einstellungen.update_hinweis)
 
     fenster = HauptFenster(einstellungen, ergebnis)
 
-    # --- Fehl-Ablauf gemäß Arbeitsdokument ----------------------------
+    # --- Failure flow per the working document ------------------------
     if not ergebnis.gefunden:
         installiert = frage(
-            fenster, "yabridge nicht gefunden",
-            "yabridgectl wurde nicht gefunden.\n\n"
-            "Ist yabridge auf diesem System installiert?")
+            fenster, t("yabridge not found"),
+            t("yabridgectl was not found.\n\n"
+              "Is yabridge installed on this system?"))
         if installiert:
             pfad = gib_pfad_vom_dialog(fenster)
             if pfad:
@@ -206,25 +217,26 @@ def start(fenster_klasse=None):
                 if ist_systemverzeichnis(Path(pfad)):
                     from .ui.dialoge import melde_info
                     melde_info(
-                        fenster, "Hinweis zu Systemverzeichnissen",
-                        "Der gewählte Pfad liegt in einem Systemverzeichnis.\n"
-                        "Empfehlung: Ablage unter ~/.local/share/yabridge "
-                        "(Updates ohne Root, keine Versionskonflikte mit der "
-                        "Paketverwaltung). Die Wahl bleibt dennoch möglich.")
+                        fenster, t("Note about system directories"),
+                        t("The chosen path lies in a system "
+                          "directory.\nRecommendation: store under "
+                          "~/.local/share/yabridge (updates without root, "
+                          "no version conflicts with the package manager). "
+                          "The choice remains possible anyway."))
                 ergebnis = pruefen(pfad, einstellungen.update_hinweis)
         else:
-            # Distro-Hinweis (Arch) oder universeller Download-Pfad
+            # Distro hint (Arch) or universal download path
             with open("/etc/os-release") as fh:
                 arch = '"arch"' in fh.read().replace("\n", "").lower()
             hinweis = aur_hinweis(arch)
             if hinweis:
                 from .ui.dialoge import melde_info
-                melde_info(fenster, "Arch-Linux", hinweis)
-            if frage(fenster, "Installation anbieten",
-                     "Soll yabridge automatisch aus dem offiziellen "
-                     "GitHub-Release installiert werden?\n"
-                     "(yabridge.org ist eine Fake-Seite; Download nur über "
-                     "GitHub. Bestätigung folgt vor jedem Download.)"):
+                melde_info(fenster, t("Arch Linux"), hinweis)
+            if frage(fenster, t("Offer installation"),
+                     t("Should yabridge be installed automatically from "
+                       "the official GitHub release?\n(yabridge.org is a "
+                       "fake site; download only via GitHub. Confirmation "
+                       "follows before every download.)")):
                 if installiere_von_github(fenster, einstellungen):
                     ergebnis = pruefen(einstellungen.yabridgectl_pfad,
                                        einstellungen.update_hinweis)
@@ -233,27 +245,26 @@ def start(fenster_klasse=None):
         fenster._status_aktualisieren()
         fenster._warnungen_zeigen()
 
-    # Nutzer-Hinweis: Log wurde wegen Groesse gesichert + geleert
+    # User notice: log was backed up + emptied due to size
     if log_sicherung is not None:
         from .ui.dialoge import melde_info
         melde_info(
-            fenster, "Log gesichert und geleert",
-            "Das Logbuch war größer als 1,5 MB.\n\n"
-            "Es wurde mit Zeitstempel gesichert nach:\n"
-            f"{log_sicherung}\n\n"
-            "Das Log startet jetzt geleert.")
+            fenster, t("Log backed up and emptied"),
+            t("The log was larger than 1.5 MB.\n\n"
+              "It was backed up with timestamp to:\n{pfad}\n\n"
+              "The log now starts emptied.").format(pfad=log_sicherung))
 
-    # Frühestens 3 Sekunden Splash (Dirks Erhöhung 27.11.2026,
-    # war 2 s): Restzeit ruhig abwarten (processEvents hält das
-    # Splash dabei lebendig).
+    # At least 3 seconds of splash (Dirk's increase 2026-11-27,
+    # was 2 s): wait out the remaining time calmly (processEvents
+    # keeps the splash alive).
     if splash is not None:
         while start_zeit.elapsed() < 3000:
             app.processEvents()
             time.sleep(0.02)
         splash.close()
-    # Anwendungsfenster startet IMMER maximiert (Dirks Korrektur
-    # 27.11.2026: „maximiert", nicht Vollbild – Titelleiste und
-    # Fenstersteuerung bleiben sichtbar, die Taskleiste bleibt frei).
+    # The application window ALWAYS starts maximized (Dirk's
+    # correction 2026-11-27: "maximized", not fullscreen - title
+    # bar and window controls stay visible, the taskbar stays free).
     fenster.showMaximized()
     return app.exec()
 

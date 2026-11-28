@@ -1,8 +1,8 @@
-# Version: 0.7.2.2 (vergeben von Dirk Arnicke, 27.11.2026)
-"""Wrapper um yabridgectl (Säule 1: Verwaltung).
+# Version: 0.8.1 (vergeben von Dirk Arnicke, 28.11.2026)
+"""Wrapper around yabridgectl (pillar 1: management).
 
-Bewusst dünn gehalten: Das GUI enthält keinerlei Audio- oder Bridge-Logik,
-es ruft ausschließlich das yabridgectl-Binary auf. Alle Systemgrenzen aus
+Deliberately thin: the GUI contains no audio or bridge logic,
+it only calls the yabridgectl binary. All system boundaries from
 Abschnitt 8 des Arbeitsdokuments werden hier respektiert.
 """
 from __future__ import annotations
@@ -15,9 +15,11 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Optional
 
-#: Wo yabridge offiziell empfohlen im Benutzerkonto installiert wird.
+from .i18n import t
+
+#: Where yabridge is officially recommended in the user account.
 STANDARD_INSTALL_DIR = Path.home() / ".local" / "share" / "yabridge"
-#: Ablageorte, die yabridgectl sync verwaltet (Ziel-Ansicht).
+#: Locations managed by yabridgectl sync (target view).
 ZIEL_VERZEICHNISSE = {
     "VST2": Path.home() / ".vst" / "yabridge",
     "VST3": Path.home() / ".vst3" / "yabridge",
@@ -26,7 +28,7 @@ ZIEL_VERZEICHNISSE = {
 
 
 class YabridgeError(RuntimeError):
-    """Fehler beim Aufruf von yabridgectl."""
+    """Error while calling yabridgectl."""
 
 
 @dataclass
@@ -40,13 +42,13 @@ class AufrufErgebnis:
 
 @dataclass
 class PluginEintrag:
-    """Ein (gefundenes) Windows-Plugin auf der Quell-Seite."""
+    """A (found) Windows plugin on the source side."""
     name: str
     pfad: Path
     format: str          # "VST2" | "VST3" | "CLAP" | "?"
     bits: str            # "64-Bit" | "32-Bit" | "?"
 
-#: Dateiendungen, an denen das Format erkannt wird.
+#: File extensions the format is detected by.
 _FORMAT_NACH_ENDUNG = {
     ".dll": "VST2",
     ".vst3": "VST3",
@@ -63,12 +65,12 @@ def format_erkennen(pfad: Path) -> str:
 
 
 def bits_erkennen(pfad: Path) -> str:
-    """Sehr grobe 32/64-Bit-Erkennung am PE-Header (ohne Fremdcode)."""
+    """Very rough 32/64-bit detection on the PE header (no third-party code)."""
     try:
         if pfad.is_dir():
             # Konvention: Contents/x86_64-win/plugin.vst3 – manche Installer
-            # (Soundpaint) benennen die Datei aber wie das Bundle selbst;
-            # darum: erst die Konvention, dann beliebige *.vst3 im Bundle.
+            # (Soundpaint) name the file like the bundle itself;
+            # hence: convention first, then any *.vst3 in the bundle.
             kandidaten = [pfad / "Contents" / "x86_64-win" / "plugin.vst3",
                           pfad / "Contents" / "x86-win" / "plugin.vst3"]
             treffer = next((k for k in kandidaten if k.is_file()), None)
@@ -81,7 +83,7 @@ def bits_erkennen(pfad: Path) -> str:
                             break
             target = treffer or pfad
             if target.is_dir():
-                return "?"          # keine auswertbare Binärdatei gefunden
+                return "?"          # no parseable binary found
         else:
             target = pfad
         with open(target, "rb") as fh:
@@ -99,12 +101,12 @@ def bits_erkennen(pfad: Path) -> str:
 
 
 def quelle_scannen(quelle: Path) -> list[PluginEintrag]:
-    """Scannt ein Quellverzeichnis nach Windows-Plugin-Dateien/-Bundles.
+    """Scans a source directory for Windows plugin files/bundles.
 
-    Sonderfall: Ist die gewählte Quelle selbst ein VST3-Bundle (endet auf
-    .vst3) oder eine einzelne Plugin-Datei, wird sie direkt als der eine
-    Treffer zurückgegeben (dann darf ihr Inneres nicht gescannt werden,
-    sonst fände der rglob nur die plugin.vst3 im Bundle-Inneren).
+    Special case: if the chosen source is itself a VST3 bundle (ending in
+    .vst3) or a single plugin file, it is returned directly as the one
+    match (then its interior must not be scanned,
+    otherwise rglob would only find the plugin.vst3 inside the bundle).
     """
     eintraege: list[PluginEintrag] = []
     if quelle.is_file():
@@ -116,12 +118,12 @@ def quelle_scannen(quelle: Path) -> list[PluginEintrag]:
     if not quelle.is_dir():
         return eintraege
     if quelle.name.lower().endswith(".vst3"):
-        # Quelle ist das Bundle selbst -> genau dieser eine Treffer
+        # source is the bundle itself -> exactly this one match
         return [PluginEintrag(quelle.name, quelle, "VST3",
                               bits_erkennen(quelle))]
     def _in_bundle_unterhalb(eintrag: Path) -> bool:
-        # True, wenn ein .vst3-Ordner zwischen diesem Eintrag und der
-        # gewählten Quelle liegt (-> wäre eine Doppelzählung des Bundles).
+        # True if a .vst3 folder lies between this entry and the
+        # chosen source (-> would double-count the bundle).
         for elternteil in eintrag.parents:
             if elternteil == quelle:
                 return False
@@ -131,13 +133,13 @@ def quelle_scannen(quelle: Path) -> list[PluginEintrag]:
 
     for eintrag in sorted(quelle.rglob("*")):
         if _in_bundle_unterhalb(eintrag):
-            continue          # Innereien eines VST3-Bundles nicht doppelt zählen
+            continue          # do not count VST3 bundle internals twice
         fmt = format_erkennen(eintrag)
         if fmt == "?":
             continue
         if fmt == "VST3":
-            # Windows-VST3s kommen als Bundle-Ordner ODER als einzelne
-            # .vst3-Datei vor (Soundpaint & Co.) – beides zulassen.
+            # Windows VST3s arrive as bundle folders OR as single
+            # .vst3 file (Soundpaint & Co.) - both are allowed.
             pass
         elif fmt in ("VST2", "CLAP") and not eintrag.is_file():
             continue
@@ -153,10 +155,10 @@ def quelle_scannen(quelle: Path) -> list[PluginEintrag]:
 
 
 def ziel_scannen() -> list[dict]:
-    """Liest die yabridge-Ablagen (Nur-Lese-Ziel-Ansicht, rechts).
+    """Reads the yabridge locations (read-only target view, right side).
 
-    Verlinkungen zeigt der Nutzer via `yabridgectl status`/Dateisystem;
-    hier zählen wir die vorhandenen Verlinkungen, ohne etwas zu schreiben.
+    The user views links via `yabridgectl status`/file system;
+    here we count the existing links without writing anything.
     """
     ergebnis: list[dict] = []
     for fmt, verzeichnis in ZIEL_VERZEICHNISSE.items():
@@ -173,16 +175,16 @@ def ziel_scannen() -> list[dict]:
 
 
 class YabridgeCtl:
-    """Dünner Aufruf-Wrapper; erzeugt niemals Prozesse außer yabridgectl."""
+    """Thin invocation wrapper; never spawns processes other than yabridgectl."""
 
     def __init__(self, binary: Optional[str | Path] = None,
                  ask_callback=None):
         env = os.environ.get("YABRIDGECTL")
         self.binary = Path(binary or env or self.suche_binary() or "yabridgectl")
-        # ask_callback(ok: bool) -> bool: Nachfrage vor jedem Lauf (Einstellung)
+        # ask_callback(ok: bool) -> bool: prompt before every run (setting)
         self.ask_callback = ask_callback
 
-    # -- Auffinden -------------------------------------------------------
+    # -- locating --------------------------------------------------------
     @staticmethod
     def suche_binary() -> Optional[Path]:
         im_path = shutil.which("yabridgectl")
@@ -207,7 +209,7 @@ class YabridgeCtl:
         except (OSError, subprocess.TimeoutExpired):
             return None
 
-    # -- Ausführung ------------------------------------------------------
+    # -- Execution -------------------------------------------------------
     def _laufen(self, argumente: list[str], ask_text: str = "") -> AufrufErgebnis:
         befehl = [str(self.binary), *argumente]
         if self.ask_callback and not self.ask_callback(" ".join(befehl)):
@@ -217,9 +219,10 @@ class YabridgeCtl:
             aus = subprocess.run(befehl, capture_output=True, text=True,
                                 timeout=300)
         except FileNotFoundError:
-            raise YabridgeError(f"yabridgectl nicht gefunden: {self.binary}")
+            raise YabridgeError(t("yabridgectl not found: {binary}")
+                                .format(binary=self.binary))
         except subprocess.TimeoutExpired:
-            raise YabridgeError("yabridgectl lief länger als 5 Minuten.")
+            raise YabridgeError(t("yabridgectl ran longer than 5 minutes."))
         ok = aus.returncode == 0
         return AufrufErgebnis(ok, befehl, aus.stdout.strip(),
                               aus.stderr.strip(), aus.returncode)
@@ -247,7 +250,7 @@ class YabridgeCtl:
     def einbinden_und_synchronisieren(self, quelle: Path,
                                       prune: bool = False,
                                       verbose: bool = False) -> list[AufrufErgebnis]:
-        """Der Automatik-Button: add + sync in einem (2-Klick-Ziel)."""
+        """The automation button: add + sync in one (2-click goal)."""
         return [self.add(quelle), self.sync(prune=prune, verbose=verbose)]
 
     def status(self) -> AufrufErgebnis:
@@ -255,9 +258,9 @@ class YabridgeCtl:
 
     # -- Blacklist (offizielle yabridgectl-Subkommandos, verifiziert) -------
     def blacklist_add(self, pfad) -> AufrufErgebnis:
-        """Datei/Verzeichnis von der Indizierung ausnehmen (offiziell:
-        'yabridgectl blacklist add <path>'). Ein BLACKLIST-Eintrag löscht
-        nichts und lässt nachfolgendes 'sync' nur DIESEN Plugin-Link weg."""
+        """Exclude a file/directory from indexing (officially:
+        'yabridgectl blacklist add <path>'). A BLACKLIST entry removes
+        nothing and makes a subsequent 'sync' drop only THIS plugin link."""
         return self._laufen(["blacklist", "add", str(pfad)])
 
     def blacklist_rm(self, pfad) -> AufrufErgebnis:
@@ -270,7 +273,7 @@ class YabridgeCtl:
 def _ist_relativ(pfad: Path, basis: Path) -> bool:
     try:
         return pfad.is_relative_to(basis)
-    except AttributeError:                    # Fallback für ältere Python-Versionen
+    except AttributeError:                    # fallback for older Python versions
         try:
             pfad.relative_to(basis)
             return True
@@ -279,37 +282,36 @@ def _ist_relativ(pfad: Path, basis: Path) -> bool:
 
 
 def quelle_warnungen(quelle: Path) -> list[str]:
-    """Prüft eine zu registrierende Quelle auf gefährliche Lagen.
+    """Checks a source about to be registered for risky situations.
 
-    Lehre aus dem Rekurs-Vorfall (24.11.2026): Wird ~/.vst, ~/.vst3 oder
-    ~/.clap (oder ein Überordner der yabridge-Ablage) als Quelle
-    registriert, verlinkt sich yabridge bei jedem Sync in sich selbst
-    (~/.vst3/yabridge/yabridge/…). Solche Quellen dürfen nur nach
-    ausdrücklichem Hinweis durch den Nutzer bestätigt werden.
+    Lesson from the recursion incident (2026-11-24): if ~/.vst, ~/.vst3 or
+    ~/.clap (or a parent of the yabridge location) is registered
+    as a source, yabridge links itself into itself on every sync
+    (~/.vst3/yabridge/yabridge/...). Such sources may only be
+    confirmed by the user after an explicit warning.
     """
     warnungen: list[str] = []
     quelle = quelle.resolve()
     ziel_pfade = [z.resolve() for z in ZIEL_VERZEICHNISSE.values()]
     if quelle == Path.home().resolve():
         warnungen.append(
-            "Das Home-Verzeichnis wurde als Quelle gewählt. "
-            "yabridge würde REKURSIV das gesamte Home-Verzeichnis "
-            "durchsuchen – das kann das System stark verlangsamen und "
-            "lieber ganz vermieden werden.")
+            "The home directory was chosen as source. yabridge would "
+            "search the ENTIRE home directory RECURSIVELY - this can slow "
+            "the system down a lot and is best avoided altogether.")
     for ziel in ziel_pfade:
         try:
             if quelle == ziel or _ist_relativ(ziel, quelle):
                 warnungen.append(
-                    f"Die Quelle enthält die yabridge-Ablage {ziel}. "
-                    "yabridge würde bei jedem Sync die Ablage in sich "
-                    "selbst neu verlinken (Ordner yabridge/yabridge/…). "
-                    f"Empfehlung: nur den Windows-Ordner registrieren, "
-                    f"z. B. {Path.home()}/.wine/drive_c/… – nicht "
-                    "~/.vst bzw. ~/.vst3.")
+                    f"The source contains the yabridge location {ziel}. "
+                    "On every sync yabridge would link the location into "
+                    "itself (folder yabridge/yabridge/...). "
+                    f"Recommendation: register only the Windows folder, "
+                    f"e.g. {Path.home()}/.wine/drive_c/... - not "
+                    "~/.vst or ~/.vst3.")
             elif _ist_relativ(quelle, ziel):
                 warnungen.append(
-                    f"Die Quelle liegt INNERHALB der yabridge-Ablage "
-                    f"{ziel}. Das erzeugt auf jeden Fall Rekursionen.")
+                    f"The source is INSIDE the yabridge location {ziel}. "
+                    "This is guaranteed to create recursion.")
         except (ValueError, OSError):
             pass
     return warnungen

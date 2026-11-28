@@ -1,9 +1,9 @@
-# Version: 0.7.2.2 (vergeben von Dirk Arnicke, 27.11.2026)
-"""Tests für die Plugin-Bilder im Katalog (72×72, PNG/JPG).
+# Version: 0.8.1 (vergeben von Dirk Arnicke, 28.11.2026)
+"""Tests for plugin images in the catalog (72x72, PNG/JPG).
 
-Deckt ab: Maße-Lesen aus PNG- und JPG-Headern, Format- und
-Größen-Prüfung, Kopieren in den eigenen Unterordner und die
-Rundlauf-Persistenz des Bild-Dateinamens in der Katalog-Datendatei.
+Covers: dimension reading from PNG and JPG headers, format and
+size checks, copying into our own subfolder and the
+round-trip persistence of the image file name in the catalog data file.
 """
 import io
 import json
@@ -20,8 +20,8 @@ from vstcatplus.core.catalog import (
 
 
 def png_datei(pfad: Path, breite: int, hoehe: int) -> None:
-    """Erzeugt eine echte (wenn auch einfarbige) PNG-Datei."""
-    roh = b"\x00" + bytes([255, 0, 0, 255]) * breite   # 1 Zeile als Muster
+    """Creates a real (albeit single-color) PNG file."""
+    roh = b"\x00" + bytes([255, 0, 0, 255]) * breite   # 1 row as a sample
     zeilen = roh * hoehe
     def chunk(marke: bytes, daten: bytes) -> bytes:
         return (struct.pack(">I", len(daten)) + marke + daten
@@ -33,7 +33,7 @@ def png_datei(pfad: Path, breite: int, hoehe: int) -> None:
 
 
 def jpg_datei(pfad: Path, breite: int, hoehe: int) -> None:
-    """Erzeugt eine JPG-Datei mit SOF0-Header (Maße lesbar)."""
+    """Creates a JPG file with SOF0 header (dimensions readable)."""
     sof = (b"\xFF\xC0\x00\x11\x08"
            + struct.pack(">HH", hoehe, breite)
            + b"\x03\x01\x11\x00\x02\x11\x01\x03\x11\x01")
@@ -82,11 +82,11 @@ class BildPruefenTest(unittest.TestCase):
         pfad.write_bytes(b"\x00" * 24)
         fehler = bild_pruefen(pfad)
         self.assertIsNotNone(fehler)
-        self.assertIn("PNG und JPG", fehler)
+        self.assertIn("PNG and JPG", fehler)
 
 
 class BildSetzenTest(unittest.TestCase):
-    """bild_setzen: prüfen, kopieren, merken – Original bleibt unangetastet."""
+    """bild_setzen: check, copy, remember - original stays untouched."""
 
     def setUp(self):
         self.tmp = Path(tempfile.mkdtemp())
@@ -95,7 +95,7 @@ class BildSetzenTest(unittest.TestCase):
         self.katalog.eintraege["Alpha#VST3#native"] = KatalogEintrag(
             schluessel="Alpha#VST3#native", name="Alpha", format="VST3",
             herkunft="native")
-        # Eigenen Bild-Unterordner in den Temp-Bereich lenken
+        # point the image subfolder into the temp area
         self.bildordner = self.tmp / "plugin-bilder"
         self._alt = catalog_modul.BILD_VERZEICHNIS
         catalog_modul.BILD_VERZEICHNIS = self.bildordner
@@ -109,14 +109,14 @@ class BildSetzenTest(unittest.TestCase):
         original = quelle.read_bytes()
         fehler = self.katalog.bild_setzen("Alpha#VST3#native", quelle)
         self.assertIsNone(fehler)
-        # Kopie im eigenen Unterordner, Original unangetastet
+        # copy in the own subfolder, original untouched
         eintrag = self.katalog.eintraege["Alpha#VST3#native"]
         self.assertTrue(eintrag.bild.endswith(".png"))
         kopie = self.bildordner / eintrag.bild
         self.assertTrue(kopie.is_file())
         self.assertEqual(quelle.read_bytes(), original)
         self.assertEqual(kopie.read_bytes(), original)
-        # Persistenz: neu laden bringt den Bild-Verweis zurück
+        # persistence: reloading brings back the image reference
         katalog2 = Katalog(datadatei=self.datadatei)
         self.assertEqual(katalog2.eintraege["Alpha#VST3#native"].bild,
                          eintrag.bild)

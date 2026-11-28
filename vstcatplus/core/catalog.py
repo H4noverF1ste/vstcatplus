@@ -1,10 +1,10 @@
-# Version: 0.7.2.2 (vergeben von Dirk Arnicke, 27.11.2026)
-"""Plugin-Katalog (Säule 2): Bibliothek aller installierten Plugins.
+# Version: 0.8.1 (vergeben von Dirk Arnicke, 28.11.2026)
+"""Plugin catalog (pillar 2): library of all installed plugins.
 
-Erfasst native (VST2/VST3/CLAP/LV2) UND gebridgte Plugins mit
-Herkunfts-Kennzeichnung, Notizen und Tags. Notizen/Tags liegen in einer
-GUI-eigenen Datendatei im Benutzerkonto (Abschnitt 8, Ausnahme Katalog);
-Import/Export deckt diese Datei mit ab.
+Collects native (VST2/VST3/CLAP/LV2) AND bridged plugins with
+origin badges, notes and tags. Notes/tags live in a
+GUI-owned data file in the user account (section 8, catalog exception);
+import/export covers this file as well.
 """
 from __future__ import annotations
 
@@ -13,19 +13,21 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Optional
 
-#: GUI-eigene Katalog-Datendatei (nur im Benutzerkonto).
+from .i18n import t
+
+#: GUI-owned catalog data file (user account only).
 STANDARD_DATADATEI = (Path.home() / ".local" / "share" / "vstcatplus"
                       / "katalog.json")
 
-#: GUI-eigener Unterordner für Plugin-Bilder (nur im Benutzerkonto).
+#: GUI-owned subfolder for plugin images (user account only).
 BILD_VERZEICHNIS = (Path.home() / ".local" / "share" / "vstcatplus"
                     / "plugin-bilder")
 
-#: Vorgabe für Plugin-Bilder im Katalog (Festlegung 26.11.2026).
+#: Default plugin image folder for the catalog (decision 2026-11-26).
 BILD_MASSE = (72, 72)
 BILD_FORMATE = (".png", ".jpg", ".jpeg")
 
-#: Native Ablagen, die der Katalog einliest (Nur-Lese).
+#: Native locations the catalog reads (read-only).
 NATIVE_SUCHPFADE = {
     "LV2": [
         Path.home() / ".lv2",
@@ -50,30 +52,30 @@ NATIVE_SUCHPFADE = {
 
 @dataclass
 class KatalogEintrag:
-    schluessel: str          # eindeutiger Schlüssel (Name # Format # Herkunft)
+    schluessel: str          # unique key (name # format # origin)
     name: str
     format: str             # VST2 | VST3 | CLAP | LV2
     herkunft: str            # "native" | "gebridgt (Wine)"
     pfad: str = ""
     bits: str = "?"
-    praefix: str = ""        # nur sinnvoll bei Herkunft "gebridgt"
-    deaktiviert: bool = False  # auf yabridgectl-Blacklist / nicht verlinkt
+    praefix: str = ""        # only meaningful for origin "bridged"
+    deaktiviert: bool = False  # on yabridgectl blacklist / not linked
     notiz: str = ""
     tags: list[str] = field(default_factory=list)
-    bild: str = ""            # Dateiname in BILD_VERZEICHNIS ("" = keins)
+    bild: str = ""            # file name in BILD_VERZEICHNIS ("" = none)
 
 
 # -- Plugin-Bilder (72×72, PNG/JPG) ------------------------------------
 def bild_masse(pfad: Path) -> tuple[int, int] | None:
-    """Liest die Pixelmaße einer PNG- oder JPG-Datei (Qt-frei).
+    """Reads the pixel dimensions of a PNG or JPG file (Qt-free).
 
-    Rückgabe (breite, hoehe) oder None bei unbekanntem/defektem Format.
+    Returns (width, height) or None for unknown/broken formats.
     """
     try:
         daten = pfad.read_bytes()[:64 * 1024]
     except OSError:
         return None
-    if daten[:8] == b"\x89PNG\r\n\x1a\n":      # PNG: IHDR enthält die Maße
+    if daten[:8] == b"\x89PNG\r\n\x1a\n":      # PNG: IHDR contains the dimensions
         if len(daten) >= 24 and daten[12:16] == b"IHDR":
             breite = int.from_bytes(daten[16:20], "big")
             hoehe = int.from_bytes(daten[20:24], "big")
@@ -82,11 +84,11 @@ def bild_masse(pfad: Path) -> tuple[int, int] | None:
     if daten[:2] == b"\xff\xd8":               # JPG: SOF0/sof2-Marker suchen
         i = 2
         while i + 9 < len(daten):
-            if daten[i] != 0xFF:                # Bytes bis zum nächsten Marker
+            if daten[i] != 0xFF:                # bytes up to the next marker
                 i += 1
                 continue
             marke = daten[i + 1]
-            if marke in (0xC0, 0xC2):           # SOF0/SOF2: Hoehe, Breite
+            if marke in (0xC0, 0xC2):           # SOF0/SOF2: height, width
                 hoehe = int.from_bytes(daten[i + 5:i + 7], "big")
                 breite = int.from_bytes(daten[i + 7:i + 9], "big")
                 return (breite, hoehe)
@@ -102,22 +104,23 @@ def bild_masse(pfad: Path) -> tuple[int, int] | None:
 
 
 def bild_pruefen(pfad: Path) -> str | None:
-    """Prüft Format und Größe; None = okay, sonst Fehlermeldungstext."""
+    """Checks format and size; None = ok, otherwise an error text."""
     pfad = Path(pfad)
     if pfad.suffix.lower() not in BILD_FORMATE:
-        return (f"Dieses Format wird nicht unterstützt: "
-                f"„{pfad.suffix or 'ohne Endung'}“. "
-                "Akzeptiert werden nur PNG und JPG.")
+        return (t("This format is not supported: \"{suffix}\". "
+                  "Only PNG and JPG are accepted.")
+                .format(suffix=pfad.suffix or t("no extension")))
     if not pfad.is_file():
-        return "Die ausgewählte Datei existiert nicht (mehr)."
+        return t("The selected file no longer exists.")
     masse = bild_masse(pfad)
     if masse is None:
-        return ("Die Bildmaße konnten nicht gelesen werden "
-                "(defekte oder ungewöhnliche Datei).")
+        return t("The image dimensions could not be read "
+                 "(broken or unusual file).")
     if masse != BILD_MASSE:
-        return (f"Das Bild hat {masse[0]}×{masse[1]} Pixel – "
-                f"erforderlich sind genau {BILD_MASSE[0]}×{BILD_MASSE[1]} "
-                "Pixel.")
+        return (t("The image has {breite}×{hoehe} pixels - exactly "
+                  "{soll_b}×{soll_h} are required.")
+                .format(breite=masse[0], hoehe=masse[1],
+                        soll_b=BILD_MASSE[0], soll_h=BILD_MASSE[1]))
 
 
 def _ist_unter(pfad: Path, basis: Path) -> bool:
@@ -133,7 +136,7 @@ def _eintrag_schluessel(name: str, fmt: str, herkunft: str) -> str:
 
 
 def _zusatzpfad_format(kind: Path) -> Optional[str]:
-    """Erkennt das Plugin-Format eines Fundes in einem Zusatzpfad."""
+    """Detects the plugin format of a find in an extra path."""
     if kind.is_dir():
         if kind.name.endswith(".lv2"):
             return "LV2"
@@ -149,13 +152,13 @@ def _zusatzpfad_format(kind: Path) -> Optional[str]:
 
 def native_scannen(zusatzpfade: Optional[list[Path]] = None
                    ) -> list[KatalogEintrag]:
-    """Listet nativ installierte Plugins (LV2-Ordner, VST3-Bundles, .so).
+    """Lists natively installed plugins (LV2 folders, VST3 bundles, .so).
 
-    Zusatzpfade (Einstellungen → Katalogdaten) werden mit eigener
-    Format-Erkennung je Fund durchsucht: .lv2-Ordner → LV2,
-    .vst3-Bundle → VST3, .so → VST2, .clap → CLAP. Fehlende Pfade
-    werden still übergangen; die yabridge-Ablagen bleiben ausgespart
-    (auch hier: nichts aus ihnen als „native“ einsammeln).
+    Extra paths (settings → catalog data) are searched with their own
+    format detection per find: .lv2 folder → LV2, .vst3 bundle → VST3,
+    .so → VST2, .clap → CLAP. Missing paths are silently skipped;
+    the yabridge locations stay excluded (here too: never collect
+    anything from them as "native").
     """
     eintraege: list[KatalogEintrag] = []
     from .yabridge import ZIEL_VERZEICHNISSE
@@ -195,14 +198,14 @@ def native_scannen(zusatzpfade: Optional[list[Path]] = None
                 ) or (kind.is_file() and kind.suffix in (".so", ".clap"))
                 if not geeignet:
                     continue
-                # Rekurs-Schutz: nichts aus den yabridge-Ablagen als
-                # "native" einsammeln (auch keine yabridge/yabridge-Ketten)
+                # Recursion guard: never collect anything from the
+                # yabridge locations as "native" (incl. nested chains)
                 _aufnehmen(kind, fmt)
 
     for basis in (zusatzpfade or []):
         basis = Path(basis)
         if not basis.is_dir():
-            continue                      # fehlender Pfad: still
+            continue                      # missing path: skip silently
         try:
             kinder = list(basis.iterdir())
         except OSError:
@@ -215,7 +218,7 @@ def native_scannen(zusatzpfade: Optional[list[Path]] = None
 
 
 def gebridgt_scannen() -> list[KatalogEintrag]:
-    """Listet über yabridge verlinkte Plugins (aus den yabridge-Ablagen)."""
+    """Lists plugins linked via yabridge (from the yabridge locations)."""
     from .yabridge import ZIEL_VERZEICHNISSE
     eintraege: list[KatalogEintrag] = []
     for fmt, verzeichnis in ZIEL_VERZEICHNISSE.items():
@@ -230,7 +233,7 @@ def gebridgt_scannen() -> list[KatalogEintrag]:
 
 
 class Katalog:
-    """Vollständige Bibliothek + Notizen/Tags mit Datendatei-Persistenz."""
+    """Full library + notes/tags with data-file persistence."""
 
     def __init__(self, datadatei: Optional[Path] = None):
         self.datadatei = Path(datadatei or STANDARD_DATADATEI)
@@ -239,7 +242,7 @@ class Katalog:
 
     # -- Aufbau ----------------------------------------------------------
     def aktualisieren(self, zusatzpfade: Optional[list[Path]] = None) -> None:
-        """Merged Systemzustand (native + gebridgt) mit den eigenen Notizen."""
+        """Merges system state (native + bridged) with our own notes."""
         frisch = {e.schluessel: e for e in
                   native_scannen(zusatzpfade) + gebridgt_scannen()}
         for schluessel, alt in self.eintraege.items():
@@ -248,8 +251,8 @@ class Katalog:
                 neu.notiz = alt.notiz
                 neu.tags = alt.tags
                 neu.bild = alt.bild
-        # Notizen zu Plugin-Dateien, die (noch) nicht im System liegen,
-        # bleiben als "deaktiviert/erinnerter" Eintrag erhalten.
+        # Notes about plugin files that are not (yet) on the system
+        # are kept as "disabled/remembered" entries.
         for schluessel, alt in self.eintraege.items():
             if schluessel not in frisch:
                 alt.deaktiviert = True
@@ -279,17 +282,17 @@ class Katalog:
             menge.update(e.tags)
         return sorted(menge)
 
-    # -- Suche/Filter (fest verdrahtete Spalten, wie im UI-Konzept) -------
-    def suchen(self, text: str = "", format_: str = "alle",
-               herkunft: str = "alle", tag: str = "alle") -> list[KatalogEintrag]:
+    # -- Search/filter (fixed columns, as in the UI concept) ---------
+    def suchen(self, text: str = "", format_: str = "all",
+               herkunft: str = "all", tag: str = "all") -> list[KatalogEintrag]:
         text = text.lower().strip()
         treffer = []
         for e in self.eintraege.values():
-            if format_ != "alle" and e.format != format_:
+            if format_ != "all" and e.format != format_:
                 continue
-            if herkunft != "alle" and e.herkunft != herkunft:
+            if herkunft != "all" and e.herkunft != herkunft:
                 continue
-            if tag != "alle" and tag not in e.tags:
+            if tag != "all" and tag not in e.tags:
                 continue
             heuhaufen = " ".join([e.name, e.pfad, " ".join(e.tags), e.notiz]).lower()
             if text and text not in heuhaufen:
@@ -297,45 +300,46 @@ class Katalog:
             treffer.append(e)
         return sorted(treffer, key=lambda e: e.name.lower())
 
-    # -- Plugin-Bilder (72×72, eigener Unterordner) ----------------------
+    # -- plugin images (72×72, own subfolder) ---------------------------
     def bild_setzen(self, schluessel: str, quelldatei: Path) -> str | None:
-        """Prüft das Bild und kopiert es in den eigenen Unterordner.
+        """Checks the image and copies it into our own subfolder.
 
-        Rückgabe None = okay; sonst Fehlermeldungstext (UI zeigt ihn).
-        Das Bild wird NIE am Ort der Auswahl verändert, sondern nach
-        BILD_VERZEICHNIS kopiert (GUI-eigener Bereich im Benutzerkonto).
+        Returns None = ok; otherwise an error text (the UI shows it).
+        The image is NEVER modified at the pick location, but copied
+        to BILD_VERZEICHNIS (GUI-owned area in the user account).
         """
         if schluessel not in self.eintraege:
-            return "Interner Fehler: Plugin nicht im Katalog."
+            return t("Internal error: plugin not in the catalog.")
         quelldatei = Path(quelldatei)
         fehler = bild_pruefen(quelldatei)
         if fehler:
             return fehler
         try:
             BILD_VERZEICHNIS.mkdir(parents=True, exist_ok=True)
-            # Dateiname aus Schlüssel (sicher: ohne /, #, Leerzeichen)
+            # file name from key (safe: no /, # or spaces)
             sicher = (schluessel.replace("/", "_").replace("#", "-")
                       .replace(" ", "_"))
             ziel = (BILD_VERZEICHNIS
                     / (sicher + quelldatei.suffix.lower()))
             daten = quelldatei.read_bytes()
-            ziel.write_bytes(daten)          # Kopie, Original bleibt unangetastet
+            ziel.write_bytes(daten)          # copy, original stays untouched
         except OSError as ausnahme:
-            return f"Bild konnte nicht kopiert werden: {ausnahme}"
+            return t("Image could not be copied: {ausnahme}")\
+                .format(ausnahme=ausnahme)
         eintrag = self.eintraege[schluessel]
-        eintrag.bild = ziel.name              # Endung = echtes Format
+        eintrag.bild = ziel.name              # suffix = real format
         self.speichern()
         return None
 
     def bild_pfad(self, schluessel: str) -> Optional[Path]:
-        """Voller Pfad zum Bild (oder None), nur für die Anzeige."""
+        """Full path to the image (or None), for display only."""
         e = self.eintraege.get(schluessel)
         if not e or not e.bild:
             return None
         pfad = BILD_VERZEICHNIS / e.bild
         return pfad if pfad.is_file() else None
 
-    # -- Import/Export (Datendatei, im Benutzerkonto) --------------------
+    # -- Import/export (data file, user account) ----------------------
     def speichern(self) -> None:
         self.datadatei.parent.mkdir(parents=True, exist_ok=True)
         daten = {s: {"notiz": e.notiz, "tags": e.tags,
@@ -378,7 +382,7 @@ class Katalog:
         daten = json.loads(quelldatei.read_text(encoding="utf-8"))
         for schluessel, meta in daten.items():
             if schluessel not in self.eintraege:
-                continue          # nur Notizen zu bekannten Plugins übernehmen
+                continue          # only adopt notes for known plugins
             self.eintraege[schluessel].notiz = meta.get("notiz", "")
             self.eintraege[schluessel].tags = list(meta.get("tags", []))
             self.eintraege[schluessel].bild = meta.get("bild", "")

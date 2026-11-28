@@ -1,1 +1,1 @@
-# Version: 0.7.2.2 (vergeben von Dirk Arnicke, 27.11.2026)
+# Version: 0.8.1 (vergeben von Dirk Arnicke, 28.11.2026)

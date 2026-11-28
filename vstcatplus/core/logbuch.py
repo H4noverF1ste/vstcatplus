@@ -1,7 +1,7 @@
-# Version: 0.7.2.2 (vergeben von Dirk Arnicke, 27.11.2026)
-"""Log-Ansicht: Klartext-Meldungen (Einfach) + Roh-Ausgabe (Fortgeschritten).
+# Version: 0.8.1 (vergeben von Dirk Arnicke, 28.11.2026)
+"""Log view: plain-text messages (Simple) + raw output (Advanced).
 
-Reines Datenmodell, kein PyQt6-Import: Kernelogik ist ohne Qt testbar.
+Pure data model, no PyQt6 import: core logic testable without Qt.
 """
 from __future__ import annotations
 
@@ -12,20 +12,22 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable, Optional
 
+from .i18n import t
+
 LEVEL_INFO = "info"
 LEVEL_OK = "ok"
 LEVEL_WARN = "warn"
 LEVEL_ERR = "err"
 
-#: Fortlaufendes Log (Dirks Wunsch 27.11.2026): Meldungen werden
-#: sofort in die Datei geschrieben und beim Start wieder geladen –
-#: das Log reicht damit über Sitzungen hinweg, auch nach Absturz.
+#: Continuous log (Dirk's request 2026-11-27): messages are
+#: immediately written to the file and reloaded at startup,
+#: so the log spans sessions, even after a crash.
 STANDARD_DATEI = (Path.home() / ".local" / "share" / "vstcatplus"
                   / "logbuch.json")
 
-#: Ueberschreitet die Log-Datei beim Programmstart diese Groesse
-#: (1,5 MB), wird sie MIT ZEITSTEMPEL gesichert und geleert
-#: (Dirks Vorgabe: der Nutzer wird darauf hingewiesen).
+#: If the log file exceeds this size at program start
+#: (1.5 MB), it is backed up WITH TIMESTAMP and emptied
+#: (Dirk's rule: the user is informed about it).
 MAX_DATEIGROESSE = int(1.5 * 1024 * 1024)
 
 
@@ -34,11 +36,11 @@ class LogMeldung:
     zeitstempel: str
     level: str
     text: str
-    roh: str = ""       # vollständige yabridgectl-Zeile (Fortgeschritten)
+    roh: str = ""       # full yabridgectl line (Advanced mode)
 
 
 class LogBuch:
-    """Sammelt Meldungen und informiert Abonnenten (GUI hängt sich an)."""
+    """Collects messages and informs subscribers (the GUI hooks in)."""
 
     def __init__(self, max_eintraege: int = 5000,
                  datei: Optional[Path] = None):
@@ -48,7 +50,7 @@ class LogBuch:
         self._abonnenten: list[Callable[[LogMeldung], None]] = []
 
     def _laden(self) -> list[LogMeldung]:
-        """Laedt das fortlaufende Log; defekte Datei => leer."""
+        """Loads the continuous log; broken file => empty."""
         try:
             if not self.datei.is_file():
                 return []
@@ -62,8 +64,8 @@ class LogBuch:
             return []
 
     def _speichern(self) -> None:
-        """Schreibt das Log sofort fortlaufend weg (crash-sicher).
-        Ein IO-Fehler darf das Programm NIE blockieren."""
+        """Writes the log immediately, continuously (crash-safe).
+        An IO error must NEVER block the program."""
         try:
             self.datei.parent.mkdir(parents=True, exist_ok=True)
             daten = {"eintraege": [
@@ -82,9 +84,9 @@ class LogBuch:
     def start_pruefung(datei: Optional[Path] = None) -> Optional[Path]:
         """Programmstart-Pruefung (Dirks Vorgabe 27.11.2026):
 
-        Ist die Log-Datei groesser als 1,5 MB, wird sie MIT
-        ZEITSTEMPEL in eine Backup-Datei gesichert und geleert.
-        Rueckgabe: Pfad der Sicherung (fuer den Nutzer-Hinweis)
+        If the log file is larger than 1.5 MB, it is backed up
+        WITH TIMESTAMP into a backup file and emptied.
+        Returns: path of the backup (for the user notice)
         oder None, wenn nichts zu tun war / ein Fehler auftrat.
         """
         pfad = datei if datei is not None else STANDARD_DATEI
@@ -108,8 +110,8 @@ class LogBuch:
     def _eintragen(self, level: str, text: str, roh: str) -> LogMeldung:
         # Datum + Zeit (Dirks Wunsch 27.11.2026, 0.7.2.1): Das
         # fortlaufende Log reicht ueber Sitzungen, Zeit allein
-        # reicht daher nicht mehr als Ordnung. Aeltere Eintraege
-        # aus frueheren Versionen behalten ihren kurzen Stempel.
+        # is no longer enough for ordering. Older entries
+        # from earlier versions keep their short stamp.
         m = LogMeldung(zeitstempel=time.strftime("%d.%m.%Y %H:%M:%S"),
                        level=level, text=text, roh=roh)
         self.eintraege.append(m)
@@ -133,28 +135,29 @@ class LogBuch:
         self._eintragen(LEVEL_ERR, text, roh)
 
     def verarbeite_aufruf(self, ergebnis) -> None:
-        """Meldet ein yabridgectl-Aufrufergebnis Klartext + Rohform."""
+        """Logs a yabridgectl call result as plain text + raw form."""
         roh = (f"$ {' '.join(ergebnis.befehl)}\n"
                f"{ergebnis.ausgabe}\n{ergebnis.fehler}".strip())
         if ergebnis.rueckgabe == 125:
-            self.warnung("Vom Nutzer abgebrochen.", roh)
+            self.warnung(t("Aborted by the user."), roh)
         elif ergebnis.ok:
-            self.ok("yabridgectl erfolgreich: " +
+            self.ok(t("yabridgectl successful: ") +
                     (ergebnis.ausgabe.splitlines()[-1]
                      if ergebnis.ausgabe else " ".join(ergebnis.befehl[1:]) or "ok"), roh)
         else:
-            self.fehler("yabridgectl meldete einen Fehler (Rückgabe "
-                        f"{ergebnis.rueckgabe}).", roh)
+            self.fehler(t("yabridgectl reported an error "
+                          "(return code {code}).")
+                        .format(code=ergebnis.rueckgabe), roh)
 
-    # -- Filter/Suche (Fortgeschritten-Ansicht) --------------------------
-    def gefiltert(self, suche: str = "", level: str = "alle",
-                  quelle: str = "alle") -> list[LogMeldung]:
+    # -- filter/search (Advanced view) -----------------------------------
+    def gefiltert(self, suche: str = "", level: str = "all",
+                  quelle: str = "all") -> list[LogMeldung]:
         suche = suche.lower().strip()
         treffer = []
         for m in self.eintraege:
-            if level != "alle" and m.level != level:
+            if level != "all" and m.level != level:
                 continue
-            if quelle != "alle":
+            if quelle != "all":
                 inhalt = m.roh or m.text
                 if quelle == "yabridgectl" and not inhalt.startswith("$") and "yabridgectl" not in inhalt:
                     continue

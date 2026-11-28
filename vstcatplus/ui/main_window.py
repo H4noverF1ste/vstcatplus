@@ -1,6 +1,6 @@
-# Version: 0.7.2.2 (vergeben von Dirk Arnicke, 27.11.2026)
-"""Hauptfenster: Kopfzeile (Titel · Reiter · Modus-Toggle rechts · Status),
-Statusecke unten, Umschaltung Einfach/Fortgeschritten jederzeit ohne Neustart.
+# Version: 0.8.1 (vergeben von Dirk Arnicke, 28.11.2026)
+"""Main window: header (title · tabs · mode toggle right · status),
+status corner at the bottom, Simple/Advanced switching any time without restart.
 """
 from __future__ import annotations
 
@@ -15,6 +15,7 @@ from PyQt6.QtWidgets import (
     QWidget,
 )
 
+from ..core.i18n import t
 from ..core.installer_check import PruefErgebnis
 from ..core.settings import Einstellungen
 from ..core.yabridge import YabridgeCtl, YabridgeError
@@ -24,7 +25,7 @@ from .katalog import KatalogReiter
 from .log_view import LogReiter
 from .einstellungen import EinstellungsReiter
 
-#: Programm-Logo (128×128 PNG mit Alphakanal, von Dirk 26.11.2026).
+#: Program logo (128x128 PNG with alpha channel, from Dirk 2026-11-26).
 LOGO_DATEI = Path(__file__).resolve().parent.parent / "assets" / "logo.png"
 
 
@@ -49,7 +50,7 @@ class HauptFenster(QMainWindow):
         self._warnungen_zeigen()
 
     def ctl_erstellen(self):
-        """Zentraler yabridgectl-Wrapper mit Nachfrage-Einstellung."""
+        """Central yabridgectl wrapper with the confirmation setting."""
         binary = (self.pruefung.pfad if self.pruefung and self.pruefung.gefunden
                   else self.einstellungen.yabridgectl_pfad or None)
         self.ctl = YabridgeCtl(binary=binary,
@@ -60,18 +61,18 @@ class HauptFenster(QMainWindow):
         """Nachfragen vor jedem yabridgectl-Lauf.
 
         Im Einfach-Modus bewusst ausgeschaltet (Festlegung 25.11.2026):
-        ein einfacher Modus soll nicht bei jedem Schritt nachfragen.
-        Im Fortgeschritten-Modus gilt die Einstellung wie bisher.
-        Sicherheits-Rückfragen (Rekurs-Warnung, Quell-Abmeldung,
-        Blacklist) bleiben davon unberührt und fragen in beiden Modi."""
+        a simple mode should not ask for confirmation at every step.
+        In Advanced mode the setting applies as before.
+        Safety prompts (recursion warning, source unregistration,
+        blacklist) stay untouched and ask in both modes."""
         if self.modus == "einfach":
             return True
         if not self.einstellungen.nachfragen_vor_lauf:
             return True
         from .dialoge import frage
         return frage(self, "vstCAT+",
-                     "Folgender yabridgectl-Lauf wird ausgeführt:\n\n"
-                     f"{befehl}\n\nAusführen?", standard_nein=True)
+                     t("The following yabridgectl run will be executed:\n\n")
+                     + f"{befehl}\n\n" + t("Execute?"), standard_nein=True)
 
     # ------------------------------------------------------------------
     def _theme_festlegen(self):
@@ -85,18 +86,18 @@ class HauptFenster(QMainWindow):
         liegen.setContentsMargins(0, 0, 0, 0)
         liegen.setSpacing(0)
 
-        # --- Kopfzeile: Titel · Reiter · rechts: Status + Modus-Toggle ---
+        # --- header: title · tabs · right side: status + mode toggle ---
         kopf = QWidget(objectName="kopfzeile")
         kopf_liegen = QHBoxLayout(kopf)
-        # Kopfzeile auf 1,5-fache Höhe (27.11.2026, Dirks Wunsch):
+        # Header at 1.5x height (2026-11-27, Dirk's request):
         # 48 px Logo + 9 px Rand oben/unten = 66 px statt 44 px.
-        # Logo füllt die Höhe optisch aus (Dirks Korrektur: Logo
-        # nach der Höhenvergrößerung von 32 auf 48 px mitskaliert).
+        # logo fills the height visually (Dirk's correction: logo
+        # rescaled from 32 to 48 px after the height increase).
         kopf_liegen.setContentsMargins(12, 9, 12, 9)
-        # Logo und Titel als feste Einheit: Titel sitzt DIREKT neben
-        # der Grafik – 0 px, alle Qt-Standardabstände (indent, margin,
-        # Layout-Spacing) werden explizit auf 0 gesetzt, damit nichts
-        # Unsichtbares dazwischen funkt.
+        # Logo and title as one fixed unit: title sits DIRECTLY next
+        # to the graphic - 0 px, all Qt default spacings (indent, margin,
+        # layout spacing) are explicitly set to 0 so nothing
+        # invisible spacing sneaks in between.
         marke = QHBoxLayout()
         marke.setContentsMargins(0, 0, 0, 0)
         marke.setSpacing(0)
@@ -106,16 +107,16 @@ class HauptFenster(QMainWindow):
                 48, 48,
                 Qt.AspectRatioMode.KeepAspectRatio,
                 Qt.TransformationMode.SmoothTransformation))
-            logo.setMargin(0)             # versteckte QLabel-Insets weg
+            logo.setMargin(0)             # remove hidden QLabel insets
             logo.setIndent(0)
             logo.setAlignment(Qt.AlignmentFlag.AlignLeft
                               | Qt.AlignmentFlag.AlignVCenter)
             logo.setSizePolicy(QSizePolicy.Policy.Fixed,
                                QSizePolicy.Policy.Fixed)
             marke.addWidget(logo)
-        # Bewusster 2-px-Abstand zwischen Grafik und Titel (Dirks
-        # Feinschliff 27.11.2026); Insets bleiben 0, das hier ist der
-        # EINZIGE Abstand.
+        # Deliberate 2 px gap between graphic and title (Dirk's
+        # fine-tuning 2026-11-27); insets stay 0, this is the
+        # ONLY spacing.
         marke.addSpacing(2)
         titel = QLabel("vstCAT+", objectName="titel")
         titel.setMargin(0)
@@ -123,7 +124,7 @@ class HauptFenster(QMainWindow):
         titel.setAlignment(Qt.AlignmentFlag.AlignLeft
                            | Qt.AlignmentFlag.AlignVCenter)
         marke.addWidget(titel)
-        marke.addSpacing(18)          # Luft zur Reiterleiste
+        marke.addSpacing(18)          # gap to the tab bar
         kopf_liegen.addLayout(marke)
         self.status_kopf = QLabel("", objectName="statusHeute")
         self.tabs = QTabWidget()
@@ -132,32 +133,32 @@ class HauptFenster(QMainWindow):
         self.katalog_reiter = KatalogReiter(self)
         self.log_reiter = LogReiter(self)
         self.einstellungs_reiter = EinstellungsReiter(self)
-        # Schwerpunkt Katalog (26.11.2026): Katalog ist der erste
-        # Reiter, das Programm startet mit ihm.
-        self.tabs.addTab(self.katalog_reiter, "Katalog")
-        self.tabs.addTab(self.verwaltung, "Yabridge")
-        self.tabs.addTab(self.log_reiter, "Log")
-        self.tabs.addTab(self.einstellungs_reiter, "Einstellungen")
+        # Catalog focus (2026-11-26): catalog is the first
+        # tab, the program starts with it.
+        self.tabs.addTab(self.katalog_reiter, t("Catalog"))
+        self.tabs.addTab(self.verwaltung, t("Yabridge"))
+        self.tabs.addTab(self.log_reiter, t("Log"))
+        self.tabs.addTab(self.einstellungs_reiter, t("Settings"))
         self.tabs.currentChanged.connect(self._reiter_gewechselt)
-        # Katalog ist der Start-Reiter: currentChanged feuert beim
-        # Start NICHT (kein Reiterwechsel), deshalb einmal direkt
-        # füllen, damit der Katalog beim Öffnen sofort steht.
+        # Catalog is the start tab: currentChanged fires when it is
+        # NOT at startup (no tab change), hence this one direct
+        # populated, so the catalog is ready immediately on open.
         self.katalog_reiter.aktualisieren()
         kopf_liegen.addWidget(self.tabs, stretch=1)
 
         kopf_liegen.addWidget(self.status_kopf)
-        # Expliziter Streck zwischen Statusanzeige und Knöpfen: die
-        # Knöpfe kleben damit garantiert am rechten Rand.
+        # Explicit stretch between status display and buttons: the
+        # buttons are guaranteed to stick to the right edge.
         kopf_liegen.addStretch(1)
 
-        # Modus-Toggle rechtsbündig (Dirks Vorgabe), exklusive Gruppe.
-        # Minimalbreite deterministisch gesetzt (27.11.2026): Qts
-        # sizeHint fügt jenseits des QSS-Paddings eigene Mindestbreite
-        # hinzu – deshalb fix: beide Knöpfe auf die Breite des breiteren
-        # Labels + 14 px (Padding + Rand), identisch für beide.
-        self.knopf_einfach = QPushButton("Einfach", checkable=True,
+        # Mode toggle right-aligned (Dirk's rule), exclusive group.
+        # Deterministic minimum width (2026-11-27): Qt's
+        # sizeHint adds its own minimum width beyond the QSS padding
+        # hence fixed: both buttons get the width of the wider
+        # label + 14 px (padding + border), identical for both.
+        self.knopf_einfach = QPushButton(t("Simple"), checkable=True,
                                          objectName="modusInaktiv")
-        self.knopf_fort = QPushButton("Fortgeschritten", checkable=True,
+        self.knopf_fort = QPushButton(t("Advanced"), checkable=True,
                                       objectName="modusInaktiv")
         self.knopf_einfach.setChecked(self.modus == "einfach")
         self.knopf_fort.setChecked(self.modus == "fortgeschritten")
@@ -165,11 +166,11 @@ class HauptFenster(QMainWindow):
             lambda an: self._modus_setzen("einfach") if an else None)
         self.knopf_fort.toggled.connect(
             lambda an: self._modus_setzen("fortgeschritten") if an else None)
-        # Minimalbreite: breiteres Label + 14 px (Padding+Rand);
-        # beide Knöpfe identisch schmal.
+        # minimum width: wider label + 14 px (padding + border);
+        # both buttons equally narrow.
         fm = self.knopf_einfach.fontMetrics()
-        knopf_breite = max(fm.horizontalAdvance("Einfach"),
-                           fm.horizontalAdvance("Fortgeschritten")) + 14
+        knopf_breite = max(fm.horizontalAdvance(t("Simple")),
+                           fm.horizontalAdvance(t("Advanced"))) + 14
         self.knopf_einfach.setFixedWidth(knopf_breite)
         self.knopf_fort.setFixedWidth(knopf_breite)
         kopf_liegen.addWidget(self.knopf_einfach)
@@ -183,7 +184,7 @@ class HauptFenster(QMainWindow):
 
         self.setCentralWidget(zentrum)
         self._stil_anwenden()
-        self._modus_setzen(self.modus)   # initial Verteilung der Sichten
+        self._modus_setzen(self.modus)   # initial distribution of views
 
     # ------------------------------------------------------------------
     def _stil_anwenden(self):
@@ -194,7 +195,7 @@ class HauptFenster(QMainWindow):
             "modusAktiv" if self.modus == "einfach" else "modusInaktiv")
         self.knopf_fort.setObjectName(
             "modusAktiv" if self.modus == "fortgeschritten" else "modusInaktiv")
-        # objectName-Änderung zieht erst nach Neu-Styling; explizit erzwingen:
+        # objectName changes apply only after re-styling; enforce explicitly:
         for knopf in (self.knopf_einfach, self.knopf_fort):
             knopf.style().unpolish(knopf)
             knopf.style().polish(knopf)
@@ -213,7 +214,8 @@ class HauptFenster(QMainWindow):
         self.log_reiter.modus_setzen(modus)
         self.einstellungs_reiter.modus_setzen(modus)
         self.statuszeile.showMessage(
-            f"Bereit · Modus: {'Einfach' if modus == 'einfach' else 'Fortgeschritten'}")
+            f"{t('Ready')} · {t('Mode')}: "
+            f"{t('Simple') if modus == 'einfach' else t('Advanced')}")
 
     def _reiter_gewechselt(self, index: int):
         if self.tabs.widget(index) is self.katalog_reiter:
@@ -221,7 +223,7 @@ class HauptFenster(QMainWindow):
 
     def _status_aktualisieren(self):
         if not self.pruefung:
-            self.status_kopf.setText("Installationsprüfung noch nicht ausgeführt")
+            self.status_kopf.setText(t("Installation check has not run yet"))
             return
         teile = []
         teile.append(f"yabridge {self.pruefung.version or '?'} "
@@ -229,25 +231,26 @@ class HauptFenster(QMainWindow):
         teile.append(f"Python {self.pruefung.python_version or '?'}")
         teile.append(f"Qt {self.pruefung.qt_version or '?'}")
         if self.pruefung.gefunden:
-            teile.append("Yabridge-Verwaltung bereit")
+            teile.append(t("Yabridge management ready"))
         if self.pruefung.offline:
-            teile.append("yabridge online nicht prüfbar (offline)")
+            teile.append(t("yabridge cannot be checked online (offline)"))
         elif self.pruefung.update_verfuegbar:
-            teile.append(f"Update {self.pruefung.aktuellste_version} verfügbar")
+            teile.append(f"{t('Update')} {self.pruefung.aktuellste_version} {t('available')}")
         self.status_kopf.setText(" · ".join(teile))
 
     def _warnungen_zeigen(self):
         if not self.pruefung:
             return
         if self.pruefung.gefunden and not self.pruefung.version:
-            self._melde("yabridgectl wurde gefunden, aber die Version "
-                        "konnte nicht gelesen werden (unerwartete Ausgabe).")
+            self._melde(t("yabridgectl was found, but its version "
+                        "could not be read (unexpected output)."))
         if self.pruefung.update_verfuegbar:
-            self._melde(f"Update-Hinweis: installiert ist "
-                       f"{self.pruefung.version}, aktuell ist "
-                       f"{self.pruefung.aktuellste_version} "
-                       "(offizielle GitHub-Releases). Download niemals "
-                       "über yabridge.org (Fake-Seite), nur über GitHub.")
+            self._melde(t("Update notice: installed is {installiert}, "
+                       "latest is {aktuell} (official GitHub releases). "
+                       "Never download from yabridge.org (fake site), "
+                       "only from GitHub.").format(
+                           installiert=self.pruefung.version,
+                           aktuell=self.pruefung.aktuellste_version))
 
     def _melde(self, text: str, icon: str = "information"):
         wert = QMessageBox.Icon.Information if icon == "information" \

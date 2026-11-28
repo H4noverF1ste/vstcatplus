@@ -1,5 +1,5 @@
-# Version: 0.7.2.2 (vergeben von Dirk Arnicke, 27.11.2026)
-"""Einstellungen des GUI (eigenes JSON im Benutzerkonto, kein Systemzugriff)."""
+# Version: 0.8.1 (vergeben von Dirk Arnicke, 28.11.2026)
+"""GUI settings (own JSON in the user account, no system access)."""
 from __future__ import annotations
 
 import json
@@ -15,12 +15,13 @@ MODI = ("einfach", "fortgeschritten")
 
 @dataclass
 class Einstellungen:
-    aussehen: str = "dunkel"            # Theme: hell/dunkel/wie im System
-    standard_modus: str = "einfach"      # beim Start
-    nachfragen_vor_lauf: bool = True    # Bestätigung vor jedem yabridgectl-Lauf
-    update_hinweis: bool = True         # nur bei bestehender Internetverbindung
-    yabridgectl_pfad: str = ""           # leer =auto(PATH / ~/.local/share/yabridge)
-    katalog_datadatei: str = ""           # leer = Standard im Benutzerkonto
+    aussehen: str = "dunkel"            # theme: light/dark/system
+    sprache: str = "system"             # language: system/de/en
+    standard_modus: str = "einfach"      # mode at startup
+    nachfragen_vor_lauf: bool = True    # confirm before every yabridgectl run
+    update_hinweis: bool = True         # only with an internet connection
+    yabridgectl_pfad: str = ""           # empty = auto (PATH / ~/.local/share/yabridge)
+    katalog_datadatei: str = ""           # empty = default in user account
     katalog_zusatzpfade: list[str] = field(default_factory=list)
     datei: Path = field(default_factory=lambda: STANDARD_DATEI)
 
