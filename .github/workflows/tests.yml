@@ -1,0 +1,27 @@
+# Continuous Integration: run the test suite on every push and
+# every pull request. The tests deliberately need neither PyQt6
+# nor a real yabridge (the core is Qt-free, tests run against
+# tests/mock_yabridgectl) - a bare Python is enough.
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+name: tests
+
+on: [push, pull_request]
+
+jobs:
+  suite:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        # 3.10 = declared minimum, 3.11 = reference (Debian 12)
+        python-version: ["3.10", "3.11"]
+    steps:
+      # 1) Check out the repository
+      - uses: actions/checkout@v4
+      # 2) Provide the Python version from the matrix
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+      # 3) Run the suite (same command as in the README)
+      - name: Run unit tests
+        run: python -m unittest discover -s tests

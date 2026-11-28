@@ -52,6 +52,13 @@ nur nach ausdrücklicher Bestätigung). Downloads kommen ausschließlich
 aus den offiziellen GitHub-Releases – niemals von yabridge.org
 (Fake-Seite).
 
+### Desktop-Integration (optional)
+
+Um vstCAT+ aus dem Anwendungsmenü zu starten, kopiere die Vorlage
+`vstcatplus.desktop` nach `~/.local/share/applications/` und passe
+die drei mit `# ADJUST` markierten Zeilen an den Ort deines
+Checkouts an (`Exec`, `Path`, `Icon`). Wirksam beim nächsten Login.
+
 ## Bedienung
 
 ### Yabridge-Reiter
@@ -176,4 +183,4 @@ preflight.sh       Startprüfung Python/PyQt6 mit Distro-Hinweisen
   zurückgestellt
 
 ---
-*Version 0.8.2 (28.11.2026)*
+*Version 0.8.3 (28.11.2026)*

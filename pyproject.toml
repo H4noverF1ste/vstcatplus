@@ -1,7 +1,7 @@
 [project]
 name = "vstcatplus"
-version = "0.8.2"
-description = "Grafisches Frontend für yabridge/yabridgectl: Verwaltung Windows-Plugins unter Linux plus pluginübergreifender Katalog (Notizen/Tags)."
+version = "0.8.3"
+description = "Graphical frontend for yabridge/yabridgectl: manage Windows plugins on Linux, plus a cross-plugin catalog (notes/tags)."
 requires-python = ">=3.10"
 license = { text = "GPL-3.0-or-later" }
 # PyQt6 bewusst NICHT als pip-Dependency: Ziel is die Distro-Pakete

@@ -1,4 +1,4 @@
-# Version: 0.8.2 (vergeben von Dirk Arnicke, 28.11.2026)
+# Version: 0.8.3 (vergeben von Dirk Arnicke, 28.11.2026)
 """Central dialogs with translatable button labels.
 
 PyQt6 standard buttons arrive as "Yes/No" without a loaded Qt

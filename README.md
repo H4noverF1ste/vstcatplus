@@ -50,6 +50,13 @@ otherwise: GitHub release into `~/.local/share/yabridge`, only after
 explicit confirmation). Downloads only ever come from the official
 GitHub releases – never from yabridge.org (fake site).
 
+### Desktop integration (optional)
+
+To launch vstCAT+ from your application menu, copy the template
+`vstcatplus.desktop` to `~/.local/share/applications/` and adjust
+the three lines marked with `# ADJUST` to your checkout location
+(`Exec`, `Path`, `Icon`). Takes effect at the next login.
+
 ## Using the program
 
 ### Yabridge tab
@@ -167,4 +174,4 @@ preflight.sh       startup check Python/PyQt6 with distro hints
   postponed
 
 ---
-*Version 0.8.2 (28.11.2026)*
+*Version 0.8.3 (28.11.2026)*

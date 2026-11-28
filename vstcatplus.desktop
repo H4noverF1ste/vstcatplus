@@ -1,0 +1,28 @@
+[Desktop Entry]
+# vstCAT+ – application menu entry (template).
+#
+# Installation: copy this file to ~/.local/share/applications/ and
+# adjust the two lines marked below to your checkout location.
+# Takes effect at the next login (or immediately after
+# `update-desktop-database ~/.local/share/applications/`).
+#
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+Type=Application
+Version=1.0
+Encoding=UTF-8
+Terminal=false
+Name=vstCAT+
+Name[de]=vstCAT+
+GenericName=Plugin Catalog
+GenericName[de]=Plugin-Katalog
+Comment=Plugin catalog for Linux with integrated yabridge GUI
+Comment[de]=Plugin-Katalog für Linux mit integriertem yabridge-GUI
+# ADJUST: absolute path to your vstCAT+ checkout
+Exec=python3 -m vstcatplus.main
+# ADJUST: absolute path to your vstCAT+ checkout
+Path=/home/yourname/vstcatplus
+# ADJUST: absolute path to the logo
+Icon=/home/yourname/vstcatplus/vstcatplus/assets/logo.png
+Categories=AudioVideo;Audio;
+Keywords=plugin;catalog;vst;vst3;yabridge;wine;

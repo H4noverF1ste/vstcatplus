@@ -1,4 +1,4 @@
-# Version: 0.8.2 (vergeben von Dirk Arnicke, 28.11.2026)
+# Version: 0.8.3 (vergeben von Dirk Arnicke, 28.11.2026)
 """Internationalization: JSON language packs, PyQt6-free and testable.
 
 The source language of the GUI is ENGLISH: all user-visible strings
