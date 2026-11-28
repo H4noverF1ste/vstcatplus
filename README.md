@@ -57,6 +57,21 @@ To launch vstCAT+ from your application menu, copy the template
 the three lines marked with `# ADJUST` to your checkout location
 (`Exec`, `Path`, `Icon`). Takes effect at the next login.
 
+### Installing as a Debian package (optional)
+
+On Debian, Ubuntu, Mint and derivatives you can install vstCAT+ as
+a system package. The packaging lives in `packaging/deb/`; one
+command from the project root builds it:
+
+```bash
+./packaging/deb/build_deb.sh      # creates build/vstcatplus_<version>-1_all.deb
+sudo apt install ./build/vstcatplus_<version>-1_all.deb
+```
+
+`apt` pulls in the dependencies (Python, PyQt6) from your distro's
+repositories; yabridge is installed as a recommendation. The
+application menu entry is registered automatically.
+
 ## Using the program
 
 ### Yabridge tab
@@ -174,4 +189,4 @@ preflight.sh       startup check Python/PyQt6 with distro hints
   postponed
 
 ---
-*Version 0.8.3.1 (28.11.2026)*
+*Version 0.8.4 (28.11.2026)*

@@ -59,6 +59,21 @@ Um vstCAT+ aus dem Anwendungsmenü zu starten, kopiere die Vorlage
 die drei mit `# ADJUST` markierten Zeilen an den Ort deines
 Checkouts an (`Exec`, `Path`, `Icon`). Wirksam beim nächsten Login.
 
+### Installation als Debian-Paket (optional)
+
+Unter Debian, Ubuntu, Mint und Derivaten lässt sich vstCAT+ als
+Systempaket installieren. Die Paketierung liegt in `packaging/deb/`;
+ein Befehl aus der Projektwurzel baut sie:
+
+```bash
+./packaging/deb/build_deb.sh      # erzeugt build/vstcatplus_<version>-1_all.deb
+sudo apt install ./build/vstcatplus_<version>-1_all.deb
+```
+
+`apt` zieht die Abhängigkeiten (Python, PyQt6) aus den Repositories
+deiner Distribution; yabridge wird als Empfehlung installiert. Der
+Anwendungsmenü-Eintrag wird automatisch registriert.
+
 ## Bedienung
 
 ### Yabridge-Reiter
@@ -183,4 +198,4 @@ preflight.sh       Startprüfung Python/PyQt6 mit Distro-Hinweisen
   zurückgestellt
 
 ---
-*Version 0.8.3.1 (28.11.2026)*
+*Version 0.8.4 (28.11.2026)*

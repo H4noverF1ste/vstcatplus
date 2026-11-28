@@ -1,0 +1,15 @@
+[Desktop Entry]
+Type=Application
+Version=1.0
+Encoding=UTF-8
+Terminal=false
+Name=vstCAT+
+Name[de]=vstCAT+
+GenericName=Plugin Catalog
+GenericName[de]=Plugin-Katalog
+Comment=Plugin catalog for Linux with integrated yabridge GUI
+Comment[de]=Plugin-Katalog für Linux mit integriertem yabridge-GUI
+Exec=vstcatplus
+Icon=vstcatplus
+Categories=AudioVideo;Audio;
+Keywords=plugin;catalog;vst;vst3;yabridge;wine;

@@ -1,0 +1,13 @@
+Package: vstcatplus
+Version: (vom Build-Skript aus pyproject.toml eingesetzt)
+Architecture: all
+Maintainer: Dirk Arnicke <188202792+H4noverF1ste@users.noreply.github.com>
+Depends: python3 (>= 3.10), python3-pyqt6
+Recommends: yabridge
+Section: sound
+Priority: optional
+Homepage: https://github.com/H4noverF1ste/vstcatplus
+Description: Plugin catalog for Linux with integrated yabridge GUI
+ Graphical frontend for yabridge/yabridgectl: manage Windows plugins on
+ Linux, plus a cross-plugin catalog (notes/tags). Two modes (Simple and
+ Advanced), light/dark themes, four languages (en/de/fr/es).

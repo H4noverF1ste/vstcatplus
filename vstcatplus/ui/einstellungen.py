@@ -1,4 +1,4 @@
-# Version: 0.8.3.1 (vergeben von Dirk Arnicke, 28.11.2026)
+# Version: 0.8.4 (vergeben von Dirk Arnicke, 28.11.2026)
 """Settings tab: Simple = appearance, catalog data, status overview;
 Advanced additionally behavior, installation/checks, system boundary note.
 No Wine/installer involvement (decision 2026-11-25: installing Windows

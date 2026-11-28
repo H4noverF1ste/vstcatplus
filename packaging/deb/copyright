@@ -1,0 +1,11 @@
+Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
+Upstream-Name: vstcatplus
+Source: https://github.com/H4noverF1ste/vstcatplus
+
+Files: *
+Copyright: 2026 Dirk Arnicke
+License: GPL-3.0-or-later
+ The full text of the GNU General Public License version 3 is
+ available in the system file /usr/share/common-licenses/GPL-3
+ on Debian and Debian-based systems, and at
+ https://www.gnu.org/licenses/gpl-3.0.txt
