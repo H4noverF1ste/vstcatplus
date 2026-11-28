@@ -1,4 +1,4 @@
-# Version: 0.8.3 (vergeben von Dirk Arnicke, 28.11.2026)
+# Version: 0.8.3.1 (vergeben von Dirk Arnicke, 28.11.2026)
 """Security test after the airwindows incident (2026-11-24, Dirk's report):
 
 Kernfrage: Kann irgendeine GUI-Aktion (add / rm / sync / blacklist /

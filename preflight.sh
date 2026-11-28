@@ -1,5 +1,5 @@
 #!/bin/bash
-# Version: 0.8.3 (vergeben von Dirk Arnicke, 28.11.2026)
+# Version: 0.8.3.1 (vergeben von Dirk Arnicke, 28.11.2026)
 # Preflight: checks Python 3 and PyQt6 before the GUI starts (Dirk's
 # preference). Without PyQt6 there is no window for a dialog
 # (chicken-and-egg problem), hence this check with a short distro guide.

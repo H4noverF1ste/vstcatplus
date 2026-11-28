@@ -174,4 +174,4 @@ preflight.sh       startup check Python/PyQt6 with distro hints
   postponed
 
 ---
-*Version 0.8.3 (28.11.2026)*
+*Version 0.8.3.1 (28.11.2026)*

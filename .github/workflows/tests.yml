@@ -17,9 +17,9 @@ jobs:
         python-version: ["3.10", "3.11"]
     steps:
       # 1) Check out the repository
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v5    # v5 = Node.js 24 line
       # 2) Provide the Python version from the matrix
-      - uses: actions/setup-python@v6
+      - uses: actions/setup-python@v6 # v6 = Node.js 24 line
         with:
           python-version: ${{ matrix.python-version }}
       # 3) Run the suite (same command as in the README)

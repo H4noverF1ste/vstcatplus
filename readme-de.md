@@ -183,4 +183,4 @@ preflight.sh       Startprüfung Python/PyQt6 mit Distro-Hinweisen
   zurückgestellt
 
 ---
-*Version 0.8.3 (28.11.2026)*
+*Version 0.8.3.1 (28.11.2026)*
