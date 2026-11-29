@@ -1,4 +1,4 @@
-# Version: 0.8.4 (vergeben von Dirk Arnicke, 28.11.2026)
+# Version: 0.8.5 (vergeben von Dirk Arnicke, 29.11.2026)
 """Log view: plain-text messages (Simple) + raw output (Advanced).
 
 Pure data model, no PyQt6 import: core logic testable without Qt.

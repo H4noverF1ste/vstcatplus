@@ -1,4 +1,4 @@
-# Version: 0.8.4 (vergeben von Dirk Arnicke, 28.11.2026)
+# Version: 0.8.5 (vergeben von Dirk Arnicke, 29.11.2026)
 """GUI settings (own JSON in the user account, no system access)."""
 from __future__ import annotations
 

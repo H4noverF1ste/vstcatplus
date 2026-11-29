@@ -29,6 +29,9 @@ find "$WURZEL/usr/lib/python3/dist-packages/vstcatplus" \
      -name __pycache__ -type d -exec rm -rf {} + 2>/dev/null || true
 find "$WURZEL/usr/lib/python3/dist-packages/vstcatplus" \
      -name "*.pyc" -delete
+# The screenshot is documentation for the repository/README only;
+# it stays out of the system package (the logo stays in: icon).
+rm -f "$WURZEL/usr/lib/python3/dist-packages/vstcatplus/assets/screenshot.png"
 
 # 2) Launcher
 cat > "$WURZEL/usr/bin/vstcatplus" <<'WRAPPER'

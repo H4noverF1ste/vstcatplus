@@ -1,4 +1,4 @@
-# Version: 0.8.4 (vergeben von Dirk Arnicke, 28.11.2026)
+# Version: 0.8.5 (vergeben von Dirk Arnicke, 29.11.2026)
 """Plugin catalog (pillar 2): library of all installed plugins.
 
 Collects native (VST2/VST3/CLAP/LV2) AND bridged plugins with

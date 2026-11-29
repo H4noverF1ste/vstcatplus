@@ -1,10 +1,25 @@
+<p align="center">
+  <img src="vstcatplus/assets/logo.png" alt="vstCAT+" width="256">
+</p>
+
 # vstCAT+ – Plugin catalog for Linux with integrated yabridge GUI
 
 A graphical frontend for [yabridge](https://github.com/robbert-vdh/yabridge)
 / `yabridgectl` on Linux, plus a complete catalog of your installed
 plugins.
 
-[Deutsche Version: readme-de.md](readme-de.md)
+[Deutsche Version: README-de.md](README-de.md)
+
+If you make music on Linux and use plugins, this may sound
+familiar: the number of plugins keeps growing, and at some point
+you lose track. Maybe you would like to use the occasional
+Windows VST plugin, but yabridge as a CLI tool is cumbersome,
+with its sometimes long paths through Wine installations with
+different prefixes and so on. This is where vstCAT+ comes in.
+
+<p align="center">
+  <img src="vstcatplus/assets/screenshot.png" alt="vstCAT+ catalog view (dark theme)" width="720">
+</p>
 
 ## What vstCAT+ does
 
@@ -189,4 +204,4 @@ preflight.sh       startup check Python/PyQt6 with distro hints
   postponed
 
 ---
-*Version 0.8.4 (28.11.2026)*
+*Version 0.8.5 (29.11.2026)*

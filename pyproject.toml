@@ -1,6 +1,6 @@
 [project]
 name = "vstcatplus"
-version = "0.8.4"
+version = "0.8.5"
 description = "Graphical frontend for yabridge/yabridgectl: manage Windows plugins on Linux, plus a cross-plugin catalog (notes/tags)."
 requires-python = ">=3.10"
 license = { text = "GPL-3.0-or-later" }
