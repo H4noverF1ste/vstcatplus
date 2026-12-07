@@ -1,4 +1,4 @@
-# Version: 0.8.5 (vergeben von Dirk Arnicke, 29.11.2026)
+# Version: 0.9.2 (vergeben von Dirk Arnicke, 07.12.2026)
 """Plugin catalog (pillar 2): library of all installed plugins.
 
 Collects native (VST2/VST3/CLAP/LV2) AND bridged plugins with
@@ -26,6 +26,14 @@ BILD_VERZEICHNIS = (Path.home() / ".local" / "share" / "vstcatplus"
 #: Default plugin image folder for the catalog (decision 2026-11-26).
 BILD_MASSE = (72, 72)
 BILD_FORMATE = (".png", ".jpg", ".jpeg")
+#: Formats accepted for IMPORT. The crop & resize dialog can decode
+#: all of these; the cropped result is always stored as PNG.
+EINGABE_FORMATE = (".png", ".jpg", ".jpeg", ".webp", ".bmp", ".gif",
+                   ".tif", ".tiff")
+#: Import formats Qt can only read when the image format plugins are
+#: installed (Debian/Ubuntu package qt6-image-formats-plugins; PNG, JPG,
+#: BMP and GIF are built into Qt).
+BILD_PLUGIN_FORMATE = (".webp", ".tif", ".tiff")
 
 #: Native locations the catalog reads (read-only).
 NATIVE_SUCHPFADE = {
@@ -121,6 +129,88 @@ def bild_pruefen(pfad: Path) -> str | None:
                   "{soll_b}×{soll_h} are required.")
                 .format(breite=masse[0], hoehe=masse[1],
                         soll_b=BILD_MASSE[0], soll_h=BILD_MASSE[1]))
+
+
+def bild_entscheidung(pfad: Path) -> str:
+    """Decides how a picked image file should be handled (Qt-free).
+
+    Returns one of:
+    - "ok":     exact catalog size, can be adopted directly
+    - "editor": usable, but needs the crop & resize dialog first
+    - error text: unusable (unsupported format or broken file)
+    PNG and JPG are measured here (Qt-free); all other import
+    formats (WebP, BMP, GIF, TIFF) go straight to the editor,
+    where Qt decodes them (a broken file surfaces there as
+    "Image could not be loaded."). The editor always stores its
+    crop result as PNG.
+    """
+    pfad = Path(pfad)
+    if pfad.suffix.lower() not in EINGABE_FORMATE:
+        return (t("This format is not supported: \"{suffix}\". "
+                  "Only PNG, JPG, WebP, BMP, GIF and TIFF are "
+                  "accepted.")
+                .format(suffix=pfad.suffix or t("no extension")))
+    if not pfad.is_file():
+        return t("The selected file no longer exists.")
+    if pfad.suffix.lower() in BILD_FORMATE:
+        masse = bild_masse(pfad)
+        if masse is None:
+            return t("The image dimensions could not be read "
+                      "(broken or unusual file).")
+        return "ok" if masse == BILD_MASSE else "editor"
+    return "editor"
+
+
+def bild_lade_hinweis(suffix: str) -> str | None:
+    """Hint text for formats Qt can only read with the image format
+    plugins (Debian/Ubuntu package qt6-image-formats-plugins).
+
+    Returns the hint for .webp/.tif/.tiff (case-insensitive),
+    otherwise None. The UI appends it when the editor could not
+    decode a file, so the user gets a remedy instead of a bare
+    "Image could not be loaded.".
+    """
+    if suffix.lower() in BILD_PLUGIN_FORMATE:
+        return t("Qt on this system could not read this format. "
+                 "The Qt image format plugins provide WebP and TIFF "
+                 "support (Debian/Ubuntu: sudo apt install "
+                 "qt6-image-formats-plugins).")
+    return None
+
+
+#: Minimum side length of a crop selection, in ORIGINAL pixels.
+#: Prevents the 72x72 target from blowing up a degenerate sliver.
+BILD_CROP_MIN = 8
+
+
+def bild_crop_rechteck(auswahl: tuple[int, int, int, int],
+                       ansicht: tuple[int, int],
+                       original: tuple[int, int]) -> tuple[int, int, int, int]:
+    """Converts a selection made on the scaled preview back to
+    original pixel coordinates (pure, Qt-free - therefore testable).
+
+    auswahl:  (x, y, width, height) in preview pixels (square)
+    ansicht:  (width, height) of the scaled preview
+    original: (width, height) of the original image
+    The result is clamped to the image, kept square and at least
+    BILD_CROP_MIN px wide (or as small as the image allows).
+    Degenerate inputs (zero dimensions) yield (0, 0, 0, 0).
+    """
+    ax, ay, ab, ah = (int(wert) for wert in auswahl)
+    vw, vh = (int(wert) for wert in ansicht)
+    obw, obh = (int(wert) for wert in original)
+    if vw <= 0 or vh <= 0 or obw <= 0 or obh <= 0:
+        return (0, 0, 0, 0)
+    faktor_x = obw / vw
+    faktor_y = obh / vh
+    x = int(ax * faktor_x)
+    y = int(ay * faktor_y)
+    kante = min(int(ab * faktor_x), int(ah * faktor_y))
+    kante = min(kante, obw, obh)
+    kante = max(kante, min(BILD_CROP_MIN, obw, obh))
+    x = max(0, min(x, obw - kante))
+    y = max(0, min(y, obh - kante))
+    return (x, y, kante, kante)
 
 
 def _ist_unter(pfad: Path, basis: Path) -> bool:
@@ -301,17 +391,21 @@ class Katalog:
         return sorted(treffer, key=lambda e: e.name.lower())
 
     # -- plugin images (72×72, own subfolder) ---------------------------
-    def bild_setzen(self, schluessel: str, quelldatei: Path) -> str | None:
+    def bild_setzen(self, schluessel: str, quelldatei: Path,
+                    pruefen: bool = True) -> str | None:
         """Checks the image and copies it into our own subfolder.
 
         Returns None = ok; otherwise an error text (the UI shows it).
         The image is NEVER modified at the pick location, but copied
         to BILD_VERZEICHNIS (GUI-owned area in the user account).
+        pruefen=False skips the format/size check and is reserved for
+        images the UI has just processed itself (crop & resize dialog
+        output): the dialog produces the exact catalog format.
         """
         if schluessel not in self.eintraege:
             return t("Internal error: plugin not in the catalog.")
         quelldatei = Path(quelldatei)
-        fehler = bild_pruefen(quelldatei)
+        fehler = bild_pruefen(quelldatei) if pruefen else None
         if fehler:
             return fehler
         try:

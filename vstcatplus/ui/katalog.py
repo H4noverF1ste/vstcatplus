@@ -1,4 +1,4 @@
-# Version: 0.8.5 (vergeben von Dirk Arnicke, 29.11.2026)
+# Version: 0.9.2 (vergeben von Dirk Arnicke, 07.12.2026)
 """Catalog tab (pillar 2): full plugin library with fixed columns.
 
 Name · Image · Format · Origin · Tags · Notes · Status (fixed column
@@ -13,14 +13,16 @@ from pathlib import Path
 from PyQt6.QtCore import Qt, QSize
 from PyQt6.QtGui import QColor, QIcon, QPixmap
 from PyQt6.QtWidgets import (
-    QComboBox, QFileDialog, QHBoxLayout, QHeaderView, QLabel, QLineEdit,
-    QMessageBox, QPushButton, QTableWidget, QTableWidgetItem,
+    QComboBox, QDialog, QFileDialog, QHBoxLayout, QHeaderView, QLabel,
+    QLineEdit, QMessageBox, QPushButton, QTableWidget, QTableWidgetItem,
     QVBoxLayout, QWidget,
 )
 
-from ..core.catalog import STANDARD_DATADATEI, Katalog
+from ..core.catalog import (STANDARD_DATADATEI, Katalog, bild_entscheidung,
+                             bild_lade_hinweis)
 from ..core.i18n import t
 from . import theme as themen_modul
+from .bild_dialog import BildDialog
 
 SPALTEN = ["Name", "Image", "Format", "Origin", "Tags", "Notes", "Status"]
 BREITEN = [190, 84, 70, 130, 260, 380, 150]
@@ -201,18 +203,46 @@ class KatalogReiter(QWidget):
         return zelle.data(0x0100) if zelle else None
 
     def _zelle_doppelklick(self, zeile: int, spalte: int):
-        """Double-click special cases: image column opens the picker dialog."""
+        """Double-click special cases: image column opens the picker dialog.
+
+        Images already in catalog format are adopted directly; all
+        others first go through the crop & resize dialog (no external
+        image editing needed anymore).
+        """
         if spalte != SPALTE_BILD:
             return
         schluessel = self._schluessel(zeile)
         if not schluessel:
             return
         datei, _ = QFileDialog.getOpenFileName(
-            self, t("Choose plugin image (72x72, PNG or JPG)"), "",
-            t("Images (*.png *.jpg *.jpeg)"))
+            self, t("Choose plugin image"), "",
+            t("Images (*.png *.jpg *.jpeg *.webp *.bmp *.gif "
+              "*.tif *.tiff)"))
         if not datei:
             return
-        fehler = self.katalog.bild_setzen(schluessel, Path(datei))
+        quelldatei = Path(datei)
+        entscheidung = bild_entscheidung(quelldatei)
+        if entscheidung not in ("ok", "editor"):
+            QMessageBox.warning(self, "vstCAT+ – Bild", entscheidung)
+            return
+        if entscheidung == "editor":
+            try:
+                dialog = BildDialog(quelldatei, self)
+            except ValueError as fehler:
+                nachricht = str(fehler)
+                hinweis = bild_lade_hinweis(quelldatei.suffix)
+                if hinweis:
+                    nachricht += "\n\n" + hinweis
+                QMessageBox.warning(self, "vstCAT+ – Bild", nachricht)
+                return
+            if (dialog.exec() != QDialog.DialogCode.Accepted
+                    or dialog.ergebnis is None):
+                return
+            quelldatei = dialog.ergebnis
+            fehler = self.katalog.bild_setzen(schluessel, quelldatei,
+                                              pruefen=False)
+        else:
+            fehler = self.katalog.bild_setzen(schluessel, quelldatei)
         if fehler:
             QMessageBox.warning(self, "vstCAT+ – Bild", fehler)
             return

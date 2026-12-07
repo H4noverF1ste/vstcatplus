@@ -1,4 +1,4 @@
-# Version: 0.8.5 (vergeben von Dirk Arnicke, 29.11.2026)
+# Version: 0.9.2 (vergeben von Dirk Arnicke, 07.12.2026)
 """Program start: pre-checks (the PyQt6 chicken-and-egg problem is
 handled by preflight.sh), installation check with update notice,
 failure flow per the working document (ask first, then folder pick,

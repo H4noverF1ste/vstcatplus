@@ -1,4 +1,4 @@
-# Version: 0.8.5 (vergeben von Dirk Arnicke, 29.11.2026)
+# Version: 0.9.2 (vergeben von Dirk Arnicke, 07.12.2026)
 """Yabridge tab (formerly "Verwaltung"): source on the left, target on
 the right, action zone in the middle.
 

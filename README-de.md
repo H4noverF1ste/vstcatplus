@@ -118,10 +118,18 @@ Alle installierten Plugins in einer Tabelle: Name, Format, Herkunft
 (nativ vs. gebridgt via Wine), Bits, Notizen, Tags, Bild. Durchsuchbar
 nach Name, Hersteller und Tag; filterbar nach Format, Herkunft und
 Tag. Notizen und Tags liegen in der GUI-eigenen Datendatei und
-überstehen Neu-Scans. Jeder Eintrag kann ein 72×72-Bild tragen (PNG
-oder JPG). Die Katalog-Daten lassen sich als JSON-Datei exportieren
-und wieder importieren. Zusätzliche Suchpfade (z. B. eigene
-Plugin-Sammlungen) lassen sich in den Einstellungen hinterlegen.
+überstehen Neu-Scans. Jeder Eintrag kann ein 72×72-Bild tragen:
+Wählst du ein Foto (PNG, JPG, WebP, BMP, GIF oder TIFF), öffnet
+sich der integrierte Zuschneide-Editor (Crop & Resize), externe
+Bildbearbeitung ist nicht nötig; das Ergebnis wird stets als PNG
+gespeichert. Die Katalog-Daten lassen sich als JSON-Datei
+exportieren und wieder importieren. Zusätzliche Suchpfade (z. B.
+eigene Plugin-Sammlungen) lassen sich in den Einstellungen
+hinterlegen.
+
+> Der WebP- und TIFF-Import erfordert die Qt-Bildformat-Plugins
+> (Debian/Ubuntu-Paket `qt6-image-formats-plugins`; das Debian-
+> Paket installiert es automatisch als Empfehlung mit).
 
 ### Log-Reiter
 
@@ -214,4 +222,4 @@ preflight.sh       Startprüfung Python/PyQt6 mit Distro-Hinweisen
   zurückgestellt
 
 ---
-*Version 0.8.5 (29.11.2026)*
+*Version 0.9.2 (07.12.2026)*

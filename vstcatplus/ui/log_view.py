@@ -1,4 +1,4 @@
-# Version: 0.8.5 (vergeben von Dirk Arnicke, 29.11.2026)
+# Version: 0.9.2 (vergeben von Dirk Arnicke, 07.12.2026)
 """Log tab: Simple = plain-text messages, Advanced = additionally
 raw output with timestamps, search, level/source filters, auto-scroll
 and export as a text file."""

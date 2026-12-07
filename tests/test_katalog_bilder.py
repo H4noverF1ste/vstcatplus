@@ -1,4 +1,4 @@
-# Version: 0.8.5 (vergeben von Dirk Arnicke, 29.11.2026)
+# Version: 0.9.2 (vergeben von Dirk Arnicke, 07.12.2026)
 """Tests for plugin images in the catalog (72x72, PNG/JPG).
 
 Covers: dimension reading from PNG and JPG headers, format and
@@ -15,7 +15,8 @@ from pathlib import Path
 
 from vstcatplus.core import catalog as catalog_modul
 from vstcatplus.core.catalog import (
-    BILD_MASSE, Katalog, KatalogEintrag, bild_masse, bild_pruefen,
+    BILD_MASSE, Katalog, KatalogEintrag, bild_crop_rechteck,
+    bild_entscheidung, bild_lade_hinweis, bild_masse, bild_pruefen,
 )
 
 
@@ -150,6 +151,151 @@ class ImportExportMitBildTest(unittest.TestCase):
         daten = json.loads(ziel.read_text())
         self.assertEqual(daten["Alpha#VST3#native"]["bild"],
                          "Alpha-VST3-native.png")
+
+
+class BildEntscheidungTest(unittest.TestCase):
+    """bild_entscheidung: "ok" / "editor" / error text (Qt-free)."""
+
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp())
+
+    def test_exakte_masse_ok(self):
+        pfad = self.tmp / "fertig.png"
+        png_datei(pfad, *BILD_MASSE)
+        self.assertEqual(bild_entscheidung(pfad), "ok")
+
+    def test_falsche_masse_editor(self):
+        pfad = self.tmp / "gross.png"
+        png_datei(pfad, 800, 600)
+        self.assertEqual(bild_entscheidung(pfad), "editor")
+
+    def test_falsches_format(self):
+        pfad = self.tmp / "bild.tga"
+        pfad.write_bytes(b"\x00" * 24)
+        fehler = bild_entscheidung(pfad)
+        self.assertIn("WebP", fehler)
+
+    def test_importformate_zum_editor(self):
+        # WebP, BMP, GIF and TIFF are import formats: they always go
+        # to the editor (Qt decodes them there).
+        for name in ("foto.webp", "foto.bmp", "foto.gif", "foto.tif",
+                     "foto.tiff"):
+            pfad = self.tmp / name
+            pfad.write_bytes(b"\x00" * 24)
+            self.assertEqual(bild_entscheidung(pfad), "editor",
+                             f"{name} sollte zum Editor gehen")
+
+    def test_importformate_datei_fehlt(self):
+        # accepted suffix, but no file: clear error, no editor
+        fehler = bild_entscheidung(self.tmp / "weg.webp")
+        self.assertIn("no longer exists", fehler)
+
+    def test_datei_fehlt(self):
+        fehler = bild_entscheidung(self.tmp / "weg.png")
+        self.assertIn("no longer exists", fehler)
+
+    def test_kaputte_datei(self):
+        pfad = self.tmp / "kaputt.png"
+        pfad.write_bytes(b"\x89PNG\r\n\x1a\n" + b"\x00" * 20)
+        fehler = bild_entscheidung(pfad)
+        self.assertIn("could not be read", fehler)
+
+
+class BildLadeHinweisTest(unittest.TestCase):
+    """bild_lade_hinweis: remedy instead of a bare load error."""
+
+    def test_webp_und_tiff_haben_hinweis(self):
+        for suffix in (".webp", ".tif", ".tiff", ".WEBP", ".Tiff"):
+            hinweis = bild_lade_hinweis(suffix)
+            self.assertIsNotNone(hinweis, f"{suffix} sollte einen Hinweis haben")
+            self.assertIn("qt6-image-formats-plugins", hinweis)
+
+    def test_eingebaute_formate_ohne_hinweis(self):
+        for suffix in (".png", ".jpg", ".jpeg", ".bmp", ".gif", ""):
+            self.assertIsNone(bild_lade_hinweis(suffix),
+                              f"{suffix!r} braucht keinen Hinweis")
+
+
+class BildCropRechteckTest(unittest.TestCase):
+    """bild_crop_rechteck: preview coordinates -> original pixels."""
+
+    def test_gleiche_groesse(self):
+        # preview == original: coordinates pass through unchanged
+        ergebnis = bild_crop_rechteck((10, 20, 30, 30), (100, 100),
+                                      (100, 100))
+        self.assertEqual(ergebnis, (10, 20, 30, 30))
+
+    def test_doppelter_zoom(self):
+        # preview 400x300, original 800x600: factor 2 in both axes
+        ergebnis = bild_crop_rechteck((100, 100, 50, 50), (400, 300),
+                                      (800, 600))
+        self.assertEqual(ergebnis, (200, 200, 100, 100))
+
+    def test_quadrat_erzwungen(self):
+        # a non-square guard: the smaller edge wins
+        ergebnis = bild_crop_rechteck((100, 100, 50, 80), (400, 300),
+                                      (800, 600))
+        self.assertEqual(ergebnis[2], ergebnis[3])
+        self.assertEqual(ergebnis, (200, 200, 100, 100))
+
+    def test_rand_geklammert(self):
+        # selection running past the right edge stays inside the image
+        ergebnis = bild_crop_rechteck((360, 0, 100, 100), (400, 300),
+                                      (800, 600))
+        self.assertEqual(ergebnis[0] + ergebnis[2], 800)
+        self.assertLessEqual(ergebnis[0] + ergebnis[2], 800)
+
+    def test_mindestgroesse(self):
+        # degenerate sliver becomes at least 8 px in the original
+        ergebnis = bild_crop_rechteck((10, 10, 1, 1), (400, 300),
+                                      (800, 600))
+        self.assertEqual(ergebnis[2], 8)
+        self.assertEqual(ergebnis[3], 8)
+
+    def test_degeneriert(self):
+        self.assertEqual(bild_crop_rechteck((0, 0, 10, 10), (0, 0),
+                                            (100, 100)), (0, 0, 0, 0))
+        self.assertEqual(bild_crop_rechteck((0, 0, 10, 10), (100, 100),
+                                            (0, 0)), (0, 0, 0, 0))
+
+
+class BildSetzenOhnePruefungTest(unittest.TestCase):
+    """pruefen=False: dialog output is adopted without the size check."""
+
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp())
+        self.datadatei = self.tmp / "katalog.json"
+        self.katalog = Katalog(datadatei=self.datadatei)
+        self.katalog.eintraege["Beta#VST2#native"] = KatalogEintrag(
+            schluessel="Beta#VST2#native", name="Beta", format="VST2",
+            herkunft="native")
+        self.bildordner = self.tmp / "plugin-bilder"
+        self._alt = catalog_modul.BILD_VERZEICHNIS
+        catalog_modul.BILD_VERZEICHNIS = self.bildordner
+
+    def tearDown(self):
+        catalog_modul.BILD_VERZEICHNIS = self._alt
+
+    def test_dialog_ausgabe_wird_uebernommen(self):
+        quelle = self.tmp / "dialog_ausgabe.png"
+        png_datei(quelle, 72, 72)     # the dialog always delivers 72x72
+        fehler = self.katalog.bild_setzen("Beta#VST2#native", quelle,
+                                          pruefen=False)
+        self.assertIsNone(fehler)
+        eintrag = self.katalog.eintraege["Beta#VST2#native"]
+        self.assertTrue(eintrag.bild.endswith(".png"))
+        self.assertTrue((self.bildordner / eintrag.bild).is_file())
+        # persistence survives a reload
+        katalog2 = Katalog(datadatei=self.datadatei)
+        self.assertEqual(katalog2.eintraege["Beta#VST2#native"].bild,
+                         eintrag.bild)
+
+    def test_mit_pruefung_bleibt_streng(self):
+        quelle = self.tmp / "zu_gross.png"
+        png_datei(quelle, 64, 64)
+        fehler = self.katalog.bild_setzen("Beta#VST2#native", quelle)
+        self.assertIsNotNone(fehler)
+        self.assertEqual(self.katalog.eintraege["Beta#VST2#native"].bild, "")
 
 
 if __name__ == "__main__":

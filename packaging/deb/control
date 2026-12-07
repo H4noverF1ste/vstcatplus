@@ -3,7 +3,7 @@ Version: (vom Build-Skript aus pyproject.toml eingesetzt)
 Architecture: all
 Maintainer: Dirk Arnicke <188202792+H4noverF1ste@users.noreply.github.com>
 Depends: python3 (>= 3.10), python3-pyqt6
-Recommends: yabridge
+Recommends: yabridge, qt6-image-formats-plugins
 Section: sound
 Priority: optional
 Homepage: https://github.com/H4noverF1ste/vstcatplus

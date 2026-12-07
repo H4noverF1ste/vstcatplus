@@ -112,10 +112,16 @@ All installed plugins in one table: name, format, origin (native vs.
 bridged via Wine), bitness, notes, tags, image. Searchable by name,
 vendor and tag; filterable by format, origin and tag. Notes and tags
 are stored in the GUI's own data file and survive re-scans. Each
-entry can carry a 72×72 image (PNG or JPG). The catalog data can be
-exported to and re-imported from a JSON file. Additional search
-paths (e.g. your own plugin collections) can be registered in the
-settings.
+entry can carry a 72×72 image: picking a photo (PNG, JPG, WebP,
+BMP, GIF or TIFF) opens the integrated crop & resize editor, so
+no external image editing is needed; the cropped result is
+always stored as PNG. The catalog data can be exported to and
+re-imported from a JSON file. Additional search paths (e.g. your
+own plugin collections) can be registered in the settings.
+
+> WebP and TIFF import requires Qt's image format plugins
+> (Debian/Ubuntu package `qt6-image-formats-plugins`; the Debian
+> package installs it automatically as a recommendation).
 
 ### Log tab
 
@@ -204,4 +210,4 @@ preflight.sh       startup check Python/PyQt6 with distro hints
   postponed
 
 ---
-*Version 0.8.5 (29.11.2026)*
+*Version 0.9.2 (07.12.2026)*
